@@ -1,0 +1,18 @@
+{
+  "name": "cpv1-encrypted-photo-gallery",
+  "version": "1.0.0",
+  "description": "Контейнеризированное веб-приложение защищенной облачной фотогалереи с клиентским шифрованием CPV1 (PBKDF2-HMAC-SHA256 + AES-256-GCM) для Google Drive",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node api/server.js",
+    "lint": "node --check web/src/crypto/cpv1.js && node --check web/src/storage/storage-adapter.js && node --check web/src/app.js && node --check api/server.js && node --check tests/cpv1-and-no-jpeg.test.mjs && node --check tests/load-test.mjs",
+    "test": "node --test tests/cpv1-and-no-jpeg.test.mjs",
+    "test:load": "node tests/load-test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

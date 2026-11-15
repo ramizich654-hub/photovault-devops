@@ -1,0 +1,14 @@
+{
+  "name": "cpv1-api",
+  "version": "1.0.0",
+  "description": "Легковесный Backend API защищенной фотогалереи CPV1 (Node.js 22, 0 внешних зависимостей)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {}
+}
