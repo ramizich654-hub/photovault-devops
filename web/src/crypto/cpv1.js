@@ -74,11 +74,12 @@ export function bytesToBase64(uint8) {
   if (typeof Buffer !== 'undefined') {
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
   }
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  const chunkSize = 0x8000;
+  const parts = [];
+  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize)));
   }
-  return btoa(binary);
+  return btoa(parts.join(''));
 }
 
 export function base64ToBytes(b64) {
@@ -151,6 +152,25 @@ export function inspectCpv1Buffer(bufferOrUint8) {
       error: 'PLAINTEXT_GIF_REJECTED',
       code: 'UNENCRYPTED_MEDIA_REJECTED',
       reason: 'PLAINTEXT_GIF_REJECTED',
+    };
+  }
+
+  if (
+    bytes.byteLength >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return {
+      ok: false,
+      error: 'PLAINTEXT_WEBP_REJECTED',
+      code: 'UNENCRYPTED_MEDIA_REJECTED',
+      reason: 'PLAINTEXT_WEBP_REJECTED',
     };
   }
 
@@ -320,6 +340,31 @@ export async function createVaultKeyBundle(password, iterations = PBKDF2_ITERATI
 }
 
 /**
+ * Переоборачивает существующий мастер-ключ DEK новым паролем пользователя (смена пароля без перешифровки фото).
+ */
+export async function rewrapVaultKeyBundle(dekCryptoKey, newPassword, iterations = PBKDF2_ITERATIONS) {
+  const salt = webCrypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+  const kek = await deriveKekFromPassword(newPassword, salt, iterations);
+  const wrappedKey = await wrapDek(dekCryptoKey, kek);
+
+  const vaultMeta = {
+    format: 'CPV1',
+    version: 1,
+    createdAt: new Date().toISOString(),
+    kdf: {
+      algorithm: 'PBKDF2',
+      hash: 'SHA-256',
+      iterations,
+      saltBase64: bytesToBase64(salt),
+    },
+    wrappedKey,
+  };
+
+  const recoverySecret = exportRecoverySecret(vaultMeta);
+  return { dek: dekCryptoKey, vaultMeta, recoverySecret };
+}
+
+/**
  * Экспортирует метаданные ключей хранилища в компактную строку Recovery Secret (CPV1-RECOVERY-...).
  * Позволяет полностью восстановить доступ к фотогалерее в чистом браузере.
  */
@@ -370,6 +415,50 @@ export function importRecoverySecret(recoverySecretString) {
     };
   }
   throw new Error('MALFORMED_RECOVERY_SECRET_PAYLOAD');
+}
+
+/**
+ * Проверяет, является ли строка прямым аварийным ключом восстановления (CPV1-KEY:XXXX-XXXX-...).
+ */
+export function isMasterRecoveryKey(value) {
+  return typeof value === 'string' && value.trim().toUpperCase().startsWith('CPV1-KEY:');
+}
+
+/**
+ * Экспортирует 256-битный мастер-ключ DEK в виде читаемого аварийного кода CPV1-KEY:XXXX-XXXX-...
+ * Позволяет восстановить доступ к галерее и задать новый пароль, даже если старый пароль забыт.
+ * Ключ хранится только у пользователя (файл .txt / менеджер паролей) и никогда не отправляется на сервер или в Drive.
+ */
+export async function exportMasterRecoveryKey(dekCryptoKey) {
+  const raw = new Uint8Array(await webCrypto.subtle.exportKey('raw', dekCryptoKey));
+  const hex = bytesToHex(raw).toUpperCase();
+  const grouped = hex.match(/.{1,4}/g)?.join('-') || hex;
+  return `CPV1-KEY:${grouped}`;
+}
+
+/**
+ * Импортирует аварийный ключ восстановления CPV1-KEY:XXXX-XXXX-... обратно в AES-256-GCM DEK (без старого пароля).
+ */
+export async function importMasterRecoveryKey(keyString) {
+  if (!isMasterRecoveryKey(keyString)) {
+    throw new Error('NOT_A_MASTER_RECOVERY_KEY');
+  }
+  const hexClean = keyString
+    .trim()
+    .slice('CPV1-KEY:'.length)
+    .replace(/[\s-]+/g, '')
+    .toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hexClean)) {
+    throw new Error('INVALID_MASTER_RECOVERY_KEY');
+  }
+  const rawBytes = hexToBytes(hexClean);
+  return webCrypto.subtle.importKey(
+    'raw',
+    rawBytes,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt']
+  );
 }
 
 /**
@@ -473,6 +562,11 @@ export async function packPhotoContainer(imageBuffer, dekCryptoKey, metadata = {
     size: imageBytes.byteLength,
     timestamp: metadata.timestamp || new Date().toISOString(),
     sha256,
+    ...(metadata.width ? { width: Number(metadata.width) } : {}),
+    ...(metadata.height ? { height: Number(metadata.height) } : {}),
+    ...(metadata.album ? { album: String(metadata.album) } : {}),
+    ...(metadata.camera ? { camera: String(metadata.camera) } : {}),
+    ...(metadata.dateSource ? { dateSource: String(metadata.dateSource) } : {}),
   };
 
   const metaBytes = new TextEncoder().encode(JSON.stringify(envelopeMeta));
@@ -522,4 +616,32 @@ export async function unpackPhotoContainer(packetUint8, dekCryptoKey) {
     data: imageBytes,
     sha256: actualSha256,
   };
+}
+
+/**
+ * Шифрует индекс метаданных галереи (даты съёмки, альбомы, камеры, ID миниатюр и оригиналов)
+ * в единый зашифрованный контейнер CPV1 ("CPV1\x01" + IV + AES-256-GCM + Tag).
+ * Позволяет мгновенно построить таймлайн при открытии галереи без скачивания полноразмерных фото.
+ */
+export async function packGalleryIndex(indexData, dekCryptoKey) {
+  const payload = {
+    format: 'CPV1-INDEX',
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    entries: indexData && typeof indexData.entries === 'object' ? indexData.entries : {},
+  };
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  return encryptCpv1(jsonBytes, dekCryptoKey);
+}
+
+/**
+ * Расшифровывает и проверяет целостность индекса галереи CPV1-INDEX.
+ */
+export async function unpackGalleryIndex(packetUint8, dekCryptoKey) {
+  const plainBytes = await decryptCpv1(packetUint8, dekCryptoKey);
+  const parsed = JSON.parse(new TextDecoder().decode(plainBytes));
+  if (!parsed || parsed.format !== 'CPV1-INDEX' || typeof parsed.entries !== 'object') {
+    throw new Error('INVALID_CPV1_GALLERY_INDEX');
+  }
+  return parsed;
 }

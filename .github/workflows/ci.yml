@@ -22,25 +22,16 @@ jobs:
           node-version: "22"
 
       - name: Syntax & Lint Check (ES Modules)
-        run: |
-          node --check web/src/crypto/cpv1.js
-          node --check web/src/storage/storage-adapter.js
-          node --check web/src/app.js
-          node --check api/server.js
-          node --check tests/cpv1-and-no-jpeg.test.mjs
-          node --check tests/load-test.mjs
+        run: npm run lint
 
       - name: Security Dependency Audit (npm audit)
-        run: |
-          npm audit --audit-level=high
+        run: npm audit --audit-level=high
 
-      - name: Run Unit, Crypto & Integration Tests (CPV1 + AAD + Key Wrapping + CSRF + Sandbox)
-        run: |
-          node --test tests/cpv1-and-no-jpeg.test.mjs
+      - name: Run Unit, Crypto, EXIF, Index & Integration Tests (10 suites)
+        run: node --test tests/cpv1-and-no-jpeg.test.mjs
 
       - name: Run Concurrent Load Test (tests/load-test.mjs)
-        run: |
-          node tests/load-test.mjs
+        run: node tests/load-test.mjs
 
   docker-compose-smoke:
     name: 2. Docker Compose 3-Container Build & Security Smoke Tests
@@ -58,8 +49,7 @@ jobs:
           node-version: "22"
 
       - name: Prepare .env from .env.example
-        run: |
-          cp .env.example .env
+        run: cp .env.example .env
 
       - name: Build and Start 3-Container Docker Compose Stack (proxy, web, api)
         run: |
@@ -72,14 +62,16 @@ jobs:
           echo "$HEADERS"
           echo "$HEADERS" | grep -i "Content-Security-Policy"
           echo "$HEADERS" | grep -i "Strict-Transport-Security"
+          echo "$HEADERS" | grep -i "Permissions-Policy"
           echo "$HEADERS" | grep -i "X-Content-Type-Options: nosniff"
           echo "$HEADERS" | grep -i "X-Frame-Options: DENY"
           echo "$HEADERS" | grep -i "Referrer-Policy: strict-origin-when-cross-origin"
           curl -fsS http://127.0.0.1:18081/api/health | grep '"status":"ok"'
 
-      - name: Smoke Test 2 — Check Frontend Delivery via Reverse Proxy
+      - name: Smoke Test 2 — Check Frontend Delivery & Cache-Control via Reverse Proxy
         run: |
-          curl -fsS http://127.0.0.1:18081/ | grep -i "CPV1 Encrypted Photo Gallery"
+          curl -fsS -I http://127.0.0.1:18081/ | grep -i "Cache-Control: no-cache, must-revalidate"
+          curl -fsS http://127.0.0.1:18081/ | grep -i "PhotoVault"
 
       - name: Smoke Test 3 — Ensure Plaintext JPEG is REJECTED (HTTP 400 UNENCRYPTED_MEDIA_REJECTED)
         run: |
@@ -114,13 +106,11 @@ jobs:
 
       - name: Print Docker Compose Logs on Failure
         if: failure()
-        run: |
-          docker compose -p cpv1 logs
+        run: docker compose -p cpv1 logs
 
       - name: Tear Down Docker Compose Stack
         if: always()
-        run: |
-          docker compose -p cpv1 down -v
+        run: docker compose -p cpv1 down -v
 
   deploy-cd:
     name: 3. Continuous Deployment (CD) to Cloud VPS via SSH
@@ -130,7 +120,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Deploy Stack to Cloud VPS (or Skip Gracefully if Secrets Not Configured)
+      - name: Deploy Stack to Cloud VPS via SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -148,17 +138,20 @@ jobs:
           fi
 
           mkdir -p ~/.ssh
-          echo "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          ssh -p "$VPS_PORT" -i ~/.ssh/id_ed25519 "$VPS_USER@$VPS_HOST" "
-            set -e
+          ssh -p "$VPS_PORT" -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" "
+            set -euo pipefail
             cd $VPS_APP_DIR
             git fetch origin main
+            git checkout -B main origin/main
             git reset --hard origin/main
-            docker compose -p cpv1 pull --ignore-buildable || true
-            docker compose -p cpv1 up -d --build --remove-orphans
-            docker compose -p cpv1 ps
+            docker compose pull --ignore-buildable || true
+            docker compose up -d --build --wait --remove-orphans
+            docker compose ps
+            curl -fsS http://127.0.0.1:18081/api/health
+            echo ''
           "
-          echo "[CD SUCCESS] Стек CPV1 успешно обновлен на облачном VPS!"
+          echo "[CD SUCCESS] Стек PhotoVault (CPV1) успешно обновлён на облачном VPS!"

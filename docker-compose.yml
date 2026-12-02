@@ -8,12 +8,12 @@ services:
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
-      - "${CPV1_HTTP_PORT:-18081}:18081"
-      - "${CPV1_HTTPS_PORT:-18443}:18443"
+      - "${PROXY_EXTRA_BIND:-0.0.0.0}:${CPV1_HTTP_PORT:-18081}:18081"
+      - "${PROXY_EXTRA_BIND:-0.0.0.0}:${CPV1_HTTPS_PORT:-18443}:18443"
     environment:
       - DOMAIN=${DOMAIN:-localhost}
     volumes:
-      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CADDYFILE_PATH:-./proxy/Caddyfile}:/etc/caddy/Caddyfile:ro
       - cpv1-caddy-data:/data
       - cpv1-caddy-config:/config
     networks:
@@ -64,8 +64,9 @@ services:
       - STORAGE_MODE=${STORAGE_MODE:-sandbox}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-mock-client-id}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-mock-client-secret}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
       - SESSION_SECRET=${SESSION_SECRET:-000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f}
-      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-10485760}
+      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-26214400}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
       interval: 10s

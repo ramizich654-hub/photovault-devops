@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node api/server.js",
-    "lint": "node --check web/src/crypto/cpv1.js && node --check web/src/storage/storage-adapter.js && node --check web/src/app.js && node --check api/server.js && node --check tests/cpv1-and-no-jpeg.test.mjs && node --check tests/load-test.mjs",
+    "lint": "node --check web/src/crypto/cpv1.js && node --check web/src/exif.js && node --check web/src/storage/storage-adapter.js && node --check web/src/app.js && node --check api/server.js && node --check tests/cpv1-and-no-jpeg.test.mjs && node --check tests/load-test.mjs",
     "test": "node --test tests/cpv1-and-no-jpeg.test.mjs",
     "test:load": "node tests/load-test.mjs"
   },

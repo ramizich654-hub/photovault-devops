@@ -1,23 +1,23 @@
 /**
- * Клиентское приложение CPV1 Photo Vault (Защищенная E2EE фотогалерея, ES Module)
- * Дизайн: Google Material Design 3 (без эмодзи и нейро-шаблонов, чистые SVG-иконки).
- * Автономный вход Google Accounts + авто-папка "CryptoPhotos_Vault" на Google Диске.
- *
- * Использует модули:
- * - /src/crypto/cpv1.js (PBKDF2-HMAC-SHA256, AES-256-GCM, Key Wrapping, упаковка CPV1 и проверка SHA-256)
- * - /src/storage/storage-adapter.js (SandboxRestAdapter и GoogleDriveAdapter с ensureVaultFolder)
+ * PhotoVault — Клиентское приложение защищенной облачной фотогалереи (ES Module)
+ * Работает с реальным Google OAuth 2.0 и Google Drive (папка CryptoPhotos_Vault),
+ * с плавной адаптацией под смартфоны (свайпы, нижняя навигация) и ПК.
  */
 
 import {
   PBKDF2_ITERATIONS,
-  bytesToHex,
-  bytesToBase64,
   computeSha256Hex,
   createVaultKeyBundle,
+  rewrapVaultKeyBundle,
   unlockVaultKeyBundle,
   exportRecoverySecret,
+  isMasterRecoveryKey,
+  exportMasterRecoveryKey,
+  importMasterRecoveryKey,
   packPhotoContainer,
   unpackPhotoContainer,
+  packGalleryIndex,
+  unpackGalleryIndex,
   decryptCpv1,
 } from './crypto/cpv1.js';
 
@@ -27,911 +27,1545 @@ import {
   GoogleDriveAdapter,
 } from './storage/storage-adapter.js';
 
-const FAVORITES_STORAGE_KEY = 'cpv1_favorites_v2';
-const THEME_STORAGE_KEY = 'cpv1_theme_v2';
+import { parseExifMetadata, parseDateFromFilename, resolvePhotoMetadata } from './exif.js';
 
-// Векторные SVG-иконки Material Symbols (без использования эмодзи)
-const SVG_ICONS = {
+const FAVORITES_KEY = 'photovault_favs_v1';
+const THEME_KEY = 'photovault_theme_v1';
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
+const DOWNLOAD_CONCURRENCY = 4;
+const THUMB_MAX_DIM = 420;
+const THUMB_QUALITY = 0.78;
+
+const ICONS = {
   starFilled:
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
   starOutline:
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>',
-  lockSmall:
-    '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>',
   download:
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>',
-  photoPlaceholder:
-    '<svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>',
-  searchEmpty:
-    '<svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
-  folderIcon:
-    '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: #5F6368;"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>',
-  binaryFile:
-    '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent-blue);"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>',
-  keyFile:
-    '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--success-color);"><path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>',
+  photo:
+    '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>',
+  search:
+    '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
+  folder:
+    '<svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>',
   sun: '<path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/>',
   moon: '<path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>',
 };
 
-// Состояние приложения (ключи хранятся ТОЛЬКО в оперативной памяти вкладки)
-const appState = {
+// Состояние приложения (ключи и расшифрованные данные живут только в памяти текущей вкладки)
+const state = {
   screen: 'auth', // 'auth' | 'vault' | 'gallery'
-  activeTab: 'photos', // 'photos' | 'favorites' | 'inspector'
-  mode: 'sandbox', // 'sandbox' (локальный сервер Google Диска) | 'gdrive' (внешний токен)
-  currentUser: {
-    name: 'Рамиз Байдалин',
-    email: 'ramizech654@gmail.com',
-    initial: 'R',
+  tab: 'photos', // 'photos' | 'favorites' | 'albums'
+  selectedAlbum: null, // string | null
+  selectedPeriod: null, // null | { type: 'year', year } | { type: 'month', year, month } | { type: 'day', year, month, day }
+  mode: 'sandbox', // 'gdrive' | 'sandbox'
+  googleOAuthConfigured: false,
+  maxUploadBytes: 25 * 1024 * 1024,
+  csrfToken: '',
+  googleAccessToken: '',
+  tokenExpiresAt: 0,
+  user: {
+    name: 'Пользователь',
+    email: '',
+    picture: '',
   },
-  vaultFolderName: DEFAULT_VAULT_FOLDER_NAME,
-  vaultFolderId: '',
+  quota: null, // { limit, usage }
+  vaultExists: false,
+  vaultCheckState: 'unknown', // 'unknown' | 'checking' | 'exists' | 'confirmed_absent' | 'orphaned_photos' | 'error'
   dek: null,
   vaultMeta: null,
   recoverySecret: '',
-  googleAccessToken: '',
-  googleClientId: '',
-  csrfToken: '',
   searchQuery: '',
   favorites: new Set(),
-  galleryItems: [],
+  itemCache: new Map(), // fileId -> { id, storageName, thumbId, encryptedSize, createdAt, metadata, sha256, thumbUrl, fullUrl, isLegacy }
+  items: [],
   filteredItems: [],
-  currentModalIndex: -1,
-  uploadToastTimer: null,
+  isLoadingGallery: false,
+  modalIndex: -1,
+  modalZoomed: false,
+  lightboxLoadSeq: 0,
+  pendingDeleteItem: null,
+  uploadHideTimer: null,
+  drivePermissionMissing: false,
+  indexSaveChain: Promise.resolve(),
 };
 
-const sandboxAdapter = new SandboxRestAdapter(
-  '/api/sandbox/files',
-  '/api/sandbox/vault',
-  DEFAULT_VAULT_FOLDER_NAME
+// ============================================================================
+// АДАПТЕРЫ ХРАНИЛИЩА С АВТООБНОВЛЕНИЕМ ИСТЕКШЕГО GOOGLE ACCESS TOKEN
+// ============================================================================
+
+async function fetchCsrfToken() {
+  try {
+    const res = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+    if (res.ok) {
+      const data = await res.json();
+      state.csrfToken = data.csrfToken || '';
+    }
+  } catch {
+    // ignore
+  }
+  return state.csrfToken;
+}
+
+async function refreshGoogleSession(forceRefresh = false) {
+  if (!state.csrfToken) {
+    await fetchCsrfToken();
+  }
+  const res = await fetch('/api/auth/google/refresh', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'CPV1-Client',
+      ...(state.csrfToken ? { 'X-CSRF-Token': state.csrfToken } : {}),
+    },
+    body: JSON.stringify({ state: state.csrfToken, forceRefresh }),
+  });
+
+  if (!res.ok) {
+    if (res.status === 403) {
+      const errBody = await res.json().catch(() => ({}));
+      if (errBody.error === 'DRIVE_PERMISSION_REQUIRED' || errBody.code === 'DRIVE_PERMISSION_REQUIRED') {
+        state.drivePermissionMissing = true;
+      }
+    }
+    return null;
+  }
+  const data = await res.json();
+  if (!data.accessToken) return null;
+
+  state.drivePermissionMissing = false;
+
+  state.googleAccessToken = data.accessToken;
+  state.tokenExpiresAt = Date.now() + Math.max(60, Number(data.expiresIn || 3600) - 60) * 1000;
+  if (data.user) {
+    state.user = {
+      name: data.user.name || state.user.name,
+      email: data.user.email || state.user.email,
+      picture: data.user.picture || state.user.picture,
+    };
+  }
+  return state.googleAccessToken;
+}
+
+const sandboxAdapter = new SandboxRestAdapter('/api/sandbox/files', '/api/sandbox/vault');
+
+const gdriveAdapter = new GoogleDriveAdapter(
+  async () => {
+    if (state.googleAccessToken && Date.now() < state.tokenExpiresAt) {
+      return state.googleAccessToken;
+    }
+    const refreshed = await refreshGoogleSession(true);
+    if (refreshed) return refreshed;
+    throw new Error('Сессия Google истекла. Пожалуйста, войдите снова.');
+  },
+  DEFAULT_VAULT_FOLDER_NAME,
+  {
+    onUnauthorized: async () => refreshGoogleSession(true),
+  }
 );
 
-const gdriveAdapter = new GoogleDriveAdapter(async () => {
-  if (!appState.googleAccessToken) {
-    throw new Error('Не задан токен доступа OAuth 2.0');
-  }
-  return appState.googleAccessToken;
-}, DEFAULT_VAULT_FOLDER_NAME);
-
-function getActiveAdapter() {
-  return appState.mode === 'gdrive' ? gdriveAdapter : sandboxAdapter;
+function getAdapter() {
+  return state.mode === 'gdrive' ? gdriveAdapter : sandboxAdapter;
 }
 
 // ============================================================================
-// УТИЛИТЫ ФОРМАТИРОВАНИЯ, ТЕМЫ И ЛОГИРОВАНИЯ
+// УТИЛИТЫ ФОРМАТИРОВАНИЯ, ТЕМЫ, ИЗБРАННОГО И ЧТЕНИЯ ИЗОБРАЖЕНИЙ
 // ============================================================================
-
-function logEvent(message, level = 'info') {
-  const logContainer = document.getElementById('securityLog');
-  if (!logContainer) return;
-  const time = new Date().toISOString().slice(11, 19);
-  const line = document.createElement('div');
-  line.className = `log-line log-${level}`;
-  line.textContent = `[${time}] [${level.toUpperCase()}] ${message}`;
-  logContainer.prepend(line);
-}
 
 function formatBytes(bytes) {
-  const num = Number(bytes) || 0;
-  if (num < 1024) return `${num} Б`;
-  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} КБ`;
-  return `${(num / (1024 * 1024)).toFixed(2)} МБ`;
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} Б`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} КБ`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} МБ`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} ГБ`;
 }
 
-function formatRussianDateGroup(isoDateStr) {
+function pluralPhotos(n) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} фото`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} фото`;
+  return `${n} фото`;
+}
+
+function formatDateGroup(isoStr) {
   try {
-    const d = new Date(isoDateStr);
-    if (Number.isNaN(d.getTime())) return 'Сегодня';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'Недавние';
     const now = new Date();
     if (d.toDateString() === now.toDateString()) return 'Сегодня';
     const yesterday = new Date(now.getTime() - 86400000);
     if (d.toDateString() === yesterday.toDateString()) return 'Вчера';
+    const sameYear = d.getFullYear() === now.getFullYear();
     return d.toLocaleDateString('ru-RU', {
       day: 'numeric',
       month: 'long',
-      year: 'numeric',
+      ...(sameYear ? {} : { year: 'numeric' }),
     });
   } catch {
-    return 'Сегодня';
+    return 'Недавние';
   }
 }
 
-function formatHexDump64(bytes) {
-  const slice = bytes.slice(0, 64);
-  const lines = [];
-  lines.push('Смещение  00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F   ASCII');
-  lines.push('--------  -----------------------------------------------   ----------------');
-  for (let offset = 0; offset < slice.length; offset += 16) {
-    const row = slice.slice(offset, offset + 16);
-    const hexLeft = [];
-    const hexRight = [];
-    let ascii = '';
-    for (let i = 0; i < 16; i++) {
-      if (i < row.length) {
-        const b = row[i];
-        const h = b.toString(16).padStart(2, '0').toUpperCase();
-        if (i < 8) hexLeft.push(h);
-        else hexRight.push(h);
-        ascii += b >= 32 && b <= 126 ? String.fromCharCode(b) : '.';
-      } else {
-        if (i < 8) hexLeft.push('  ');
-        else hexRight.push('  ');
-        ascii += ' ';
-      }
-    }
-    const addr = offset.toString(16).padStart(8, '0').toUpperCase();
-    lines.push(`${addr}  ${hexLeft.join(' ')}  ${hexRight.join(' ')}   ${ascii}`);
-  }
-  return lines.join('\n');
-}
-
-function loadFavoritesFromStorage() {
+function formatFullDate(isoStr) {
   try {
-    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function renderAvatarElement(el, user) {
+  if (!el) return;
+  const initial = ((user?.name || user?.email || 'П').trim().charAt(0) || 'П').toUpperCase();
+  el.innerHTML = '';
+  if (user?.picture) {
+    const img = document.createElement('img');
+    img.src = user.picture;
+    img.alt = user.name || 'Профиль';
+    img.referrerPolicy = 'no-referrer';
+    img.onerror = () => {
+      el.textContent = initial;
+    };
+    el.appendChild(img);
+  } else {
+    el.textContent = initial;
+  }
+}
+
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(FAVORITES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        appState.favorites = new Set(parsed);
-      }
+      if (Array.isArray(parsed)) state.favorites = new Set(parsed);
     }
   } catch {
     // ignore
   }
 }
 
-function saveFavoritesToStorage() {
+function saveFavorites() {
   try {
-    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(Array.from(appState.favorites)));
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(Array.from(state.favorites)));
   } catch {
     // ignore
   }
 }
 
-function toggleFavorite(itemKey) {
-  if (appState.favorites.has(itemKey)) {
-    appState.favorites.delete(itemKey);
-  } else {
-    appState.favorites.add(itemKey);
-  }
-  saveFavoritesToStorage();
-  renderGalleryGrid();
-  updateLightboxFavoriteButton();
+function toggleFavorite(key) {
+  if (state.favorites.has(key)) state.favorites.delete(key);
+  else state.favorites.add(key);
+  saveFavorites();
+  renderCurrentView();
+  updateLightboxFavIcon();
 }
 
 function initTheme() {
   let theme = 'light';
   try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'dark' || saved === 'light') {
       theme = saved;
+    } else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      theme = 'dark';
     }
   } catch {
     // ignore
   }
   document.documentElement.setAttribute('data-theme', theme);
-  updateThemeButtonIcon();
+  updateThemeIcon();
 }
 
 function toggleTheme() {
-  const current = document.documentElement.getAttribute('data-theme') || 'light';
-  const next = current === 'light' ? 'dark' : 'light';
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, next);
+    localStorage.setItem(THEME_KEY, next);
   } catch {
     // ignore
   }
-  updateThemeButtonIcon();
+  updateThemeIcon();
 }
 
-function updateThemeButtonIcon() {
+function updateThemeIcon() {
   const svg = document.getElementById('themeIconSvg');
   if (!svg) return;
-  const current = document.documentElement.getAttribute('data-theme') || 'light';
-  svg.innerHTML = current === 'light' ? SVG_ICONS.moon : SVG_ICONS.sun;
+  svg.innerHTML = document.documentElement.getAttribute('data-theme') === 'dark' ? ICONS.sun : ICONS.moon;
 }
 
-// ============================================================================
-// НАВИГАЦИЯ МЕЖДУ ЭКРАНАМИ И ОБНОВЛЕНИЕ ПРОФИЛЯ ПОЛЬЗОВАТЕЛЯ
-// ============================================================================
-
-function showScreen(screenName) {
-  appState.screen = screenName;
-  document.getElementById('screenAuth')?.classList.toggle('hidden', screenName !== 'auth');
-  document.getElementById('screenVault')?.classList.toggle('hidden', screenName !== 'vault');
-  document.getElementById('screenGallery')?.classList.toggle('hidden', screenName !== 'gallery');
-  updateUserAndFolderUI();
+/**
+ * Измеряет оригинальное разрешение снимка и одновременно генерирует лёгкую миниатюру
+ * прямо в браузере (до шифрования и отправки в облако), чтобы при открытии галереи
+ * не приходилось скачивать полноразмерные файлы.
+ */
+function generateThumbnailAndDimensions(fileOrBlob, maxDim = THUMB_MAX_DIM, quality = THUMB_QUALITY) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(fileOrBlob);
+    const img = new Image();
+    img.onload = () => {
+      const origW = img.naturalWidth || 0;
+      const origH = img.naturalHeight || 0;
+      try {
+        if (!origW || !origH) {
+          URL.revokeObjectURL(url);
+          resolve({ width: 0, height: 0, thumbBytes: null, thumbMimeType: 'image/jpeg', thumbBlob: null });
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(origW, origH));
+        const tw = Math.max(1, Math.round(origW * scale));
+        const th = Math.max(1, Math.round(origH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          resolve({ width: origW, height: origH, thumbBytes: null, thumbMimeType: 'image/jpeg', thumbBlob: null });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, tw, th);
+        canvas.toBlob(
+          async (blob) => {
+            URL.revokeObjectURL(url);
+            if (!blob) {
+              resolve({ width: origW, height: origH, thumbBytes: null, thumbMimeType: 'image/jpeg', thumbBlob: null });
+              return;
+            }
+            const ab = await blob.arrayBuffer();
+            resolve({
+              width: origW,
+              height: origH,
+              thumbBytes: new Uint8Array(ab),
+              thumbMimeType: blob.type || 'image/jpeg',
+              thumbBlob: blob,
+            });
+          },
+          'image/jpeg',
+          quality
+        );
+      } catch {
+        URL.revokeObjectURL(url);
+        resolve({ width: origW, height: origH, thumbBytes: null, thumbMimeType: 'image/jpeg', thumbBlob: null });
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: 0, height: 0, thumbBytes: null, thumbMimeType: 'image/jpeg', thumbBlob: null });
+    };
+    img.src = url;
+  });
 }
 
-function updateUserAndFolderUI() {
-  const { email, initial } = appState.currentUser;
-  const folderName = appState.vaultFolderName || DEFAULT_VAULT_FOLDER_NAME;
-
-  const consentAvatar = document.getElementById('consentAvatar');
-  const consentEmail = document.getElementById('consentEmail');
-  if (consentAvatar) consentAvatar.textContent = initial;
-  if (consentEmail) consentEmail.textContent = email;
-
-  const vaultAvatar = document.getElementById('vaultUserAvatar');
-  const vaultEmail = document.getElementById('vaultUserEmail');
-  if (vaultAvatar) vaultAvatar.textContent = initial;
-  if (vaultEmail) vaultEmail.textContent = email;
-
-  const topAvatar = document.getElementById('btnLockVault');
-  if (topAvatar) {
-    topAvatar.textContent = initial;
-    topAvatar.title = `Аккаунт Google: ${email} (нажмите для блокировки сейфа / смены аккаунта)`;
+async function areDeksEqual(dekA, dekB) {
+  if (!dekA || !dekB) return false;
+  try {
+    const [a, b] = await Promise.all([
+      crypto.subtle.exportKey('raw', dekA),
+      crypto.subtle.exportKey('raw', dekB),
+    ]);
+    const ba = new Uint8Array(a);
+    const bb = new Uint8Array(b);
+    if (ba.byteLength !== bb.byteLength) return false;
+    let diff = 0;
+    for (let i = 0; i < ba.byteLength; i++) diff |= ba[i] ^ bb[i];
+    return diff === 0;
+  } catch {
+    return false;
   }
+}
 
-  const folderBanner = document.getElementById('vaultFolderBanner');
-  if (folderBanner) {
-    const span = folderBanner.querySelector('span');
-    if (span) {
-      span.textContent = `Google Диск (${email}): Мой диск / ${folderName}`;
+function isImageFile(file) {
+  if (!file || file.size <= 0) return false;
+  if (file.type && file.type.startsWith('image/')) return true;
+  return IMAGE_EXT_RE.test(file.name || '');
+}
+
+function extractAlbumFromFile(file) {
+  const rel = file.webkitRelativePath || file._relativePath || '';
+  if (!rel || !rel.includes('/')) return '';
+  const parts = rel.split('/').filter(Boolean);
+  return parts.length >= 2 ? parts[0] : '';
+}
+
+function evaluatePasswordStrength(pass) {
+  if (!pass) return { pct: 0, color: 'var(--border)', text: '' };
+  let score = 0;
+  if (pass.length >= 6) score += 1;
+  if (pass.length >= 10) score += 1;
+  if (/[A-ZА-Я]/.test(pass) && /[a-zа-я]/.test(pass)) score += 1;
+  if (/\d/.test(pass)) score += 1;
+  if (/[^A-Za-zА-Яа-я0-9]/.test(pass)) score += 1;
+
+  if (score <= 2) return { pct: 33, color: '#EA4335', text: 'Слабый' };
+  if (score <= 3) return { pct: 66, color: '#FBBC04', text: 'Средний' };
+  return { pct: 100, color: '#1E8E3E', text: 'Надёжный' };
+}
+
+// ============================================================================
+// ЭКРАНЫ, УВЕДОМЛЕНИЯ И ПЛАВАЮЩИЙ ПРОГРЕСС ЗАГРУЗКИ
+// ============================================================================
+
+function showScreen(name) {
+  state.screen = name;
+  document.getElementById('screenAuth')?.classList.toggle('hidden', name !== 'auth');
+  document.getElementById('screenVault')?.classList.toggle('hidden', name !== 'vault');
+  document.getElementById('screenGallery')?.classList.toggle('hidden', name !== 'gallery');
+  updateUserProfileUI();
+}
+
+function updateUserProfileUI() {
+  renderAvatarElement(document.getElementById('vaultAvatar'), state.user);
+  renderAvatarElement(document.getElementById('btnTopAvatar'), state.user);
+  renderAvatarElement(document.getElementById('settingsAvatar'), state.user);
+
+  const labelEl = document.getElementById('vaultUserLabel');
+  if (labelEl) {
+    labelEl.textContent = state.user.name ? `Альбом • ${state.user.name}` : 'Личный альбом';
+  }
+  const sName = document.getElementById('settingsUserName');
+  const sEmail = document.getElementById('settingsUserEmail');
+  if (sName) sName.textContent = state.user.name || 'Пользователь';
+  if (sEmail) sEmail.textContent = state.user.email || (state.mode === 'sandbox' ? 'Локальный режим' : '');
+
+  const driveLink = document.getElementById('sidebarDriveLink');
+  const folderUrl = getAdapter().getFolderUrl?.();
+  if (driveLink) {
+    if (folderUrl && state.mode === 'gdrive') {
+      driveLink.href = folderUrl;
+      driveLink.classList.remove('hidden');
+    } else {
+      driveLink.classList.add('hidden');
     }
   }
+
+  const storageTitle = document.getElementById('storageTitle');
+  if (storageTitle) {
+    storageTitle.textContent = state.mode === 'gdrive' ? 'Google Диск' : 'Локальное хранилище';
+  }
 }
 
-function setStatusBadge(unlocked) {
-  const badge = document.getElementById('vaultStatusBadge');
-  const exportBtn = document.getElementById('btnExportRecovery');
-  if (badge) {
-    badge.textContent = unlocked && appState.dek ? 'Защищенная E2EE фотогалерея' : 'Сейф заблокирован';
+function showUploadPill(text, pct = 0, autoHideMs = 0) {
+  const pill = document.getElementById('uploadPill');
+  const txtEl = document.getElementById('uploadPillText');
+  const fillEl = document.getElementById('uploadProgressFill');
+  if (txtEl) txtEl.textContent = text;
+  if (fillEl) fillEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  pill?.classList.remove('hidden');
+
+  if (state.uploadHideTimer) {
+    clearTimeout(state.uploadHideTimer);
+    state.uploadHideTimer = null;
   }
-  if (exportBtn) {
-    exportBtn.disabled = !(unlocked && appState.dek);
+  if (autoHideMs > 0) {
+    state.uploadHideTimer = setTimeout(() => {
+      pill?.classList.add('hidden');
+    }, autoHideMs);
+  }
+}
+
+function showVaultError(msg) {
+  const box = document.getElementById('vaultErrorBox');
+  if (!box) return;
+  if (!msg) {
+    box.classList.add('hidden');
+    box.textContent = '';
+  } else {
+    box.textContent = msg;
+    box.classList.remove('hidden');
   }
 }
 
 // ============================================================================
-// ЛОКАЛЬНЫЙ ВХОД GOOGLE ACCOUNTS (БЕЗ ВНЕШНЕГО РЕДИРЕКТА И БЕЗ ОШИБКИ 401)
+// ИНИЦИАЛИЗАЦИЯ И ВХОД ЧЕРЕЗ НАСТОЯЩИЙ GOOGLE OAUTH 2.0
 // ============================================================================
 
-async function initBackendConfig() {
+function isDrivePermissionError(err) {
+  if (!err) return false;
+  if (err.status === 403 || err.code === 'DRIVE_PERMISSION_REQUIRED') return true;
+  const msg = String(err.message || '');
+  return msg.includes('_403') || msg.includes('DRIVE_PERMISSION_REQUIRED');
+}
+
+function showDrivePermissionRecovery(visible = true) {
+  const box = document.getElementById('drivePermissionBox');
+  const features = document.getElementById('authFeatureList');
+  const banner = document.getElementById('authErrorBanner');
+  const googleBtnSpan = document.querySelector('#btnSignInGoogle span');
+
+  box?.classList.toggle('hidden', !visible);
+  features?.classList.toggle('hidden', visible);
+  if (visible) {
+    banner?.classList.add('hidden');
+    if (googleBtnSpan) googleBtnSpan.textContent = 'Войти через другой аккаунт Google';
+  } else if (googleBtnSpan) {
+    googleBtnSpan.textContent = 'Войти через Google';
+  }
+}
+
+async function handleDrivePermissionMissing() {
+  const emailHint = state.user?.email || '';
+  clearRamSecrets();
+  state.vaultMeta = null;
+  state.recoverySecret = '';
+  state.googleAccessToken = '';
+  state.tokenExpiresAt = 0;
+  state.quota = null;
+  state.drivePermissionMissing = true;
+  gdriveAdapter.resetFolderCache();
+
+  // Стираем сломанную сессию без прав на Google Диск, чтобы ошибка не зависала после обновления страницы
   try {
-    const [cfgRes, csrfRes] = await Promise.all([
-      fetch('/api/config').catch(() => null),
-      fetch('/api/auth/csrf').catch(() => null),
+    if (!state.csrfToken) await fetchCsrfToken();
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'CPV1-Client',
+        ...(state.csrfToken ? { 'X-CSRF-Token': state.csrfToken } : {}),
+      },
+      body: JSON.stringify({ state: state.csrfToken, keepHintEmail: emailHint }),
+    });
+  } catch {
+    // ignore
+  }
+
+  showScreen('auth');
+  showDrivePermissionRecovery(true);
+}
+
+async function initApp() {
+  initTheme();
+  loadFavorites();
+
+  // Проверяем, не вернул ли Google ошибку авторизации в URL (?auth_error=...)
+  const params = new URLSearchParams(window.location.search);
+  const authErr = params.get('auth_error');
+  let missingDriveFromRedirect = false;
+  if (authErr) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    if (authErr === 'drive_permission_required') {
+      missingDriveFromRedirect = true;
+      state.drivePermissionMissing = true;
+    } else {
+      const errMap = {
+        access_denied: 'Вход через Google был отменён. Вы можете попробовать ещё раз.',
+        csrf_failed: 'Срок действия запроса входа истёк. Нажмите «Войти через Google» ещё раз.',
+        token_exchange_failed: 'Не удалось завершить вход через Google. Попробуйте ещё раз.',
+        oauth_not_configured: 'На этом сервере ещё не подключены ключи Google OAuth.',
+      };
+      const banner = document.getElementById('authErrorBanner');
+      if (banner) {
+        banner.textContent = errMap[authErr] || 'Не удалось выполнить вход. Попробуйте ещё раз.';
+        banner.classList.remove('hidden');
+      }
+    }
+  }
+
+  try {
+    const [cfgRes] = await Promise.all([
+      fetch('/api/config', { credentials: 'same-origin' }).catch(() => null),
+      fetchCsrfToken(),
     ]);
 
     if (cfgRes && cfgRes.ok) {
       const cfg = await cfgRes.json();
-      if (cfg.googleClientId) {
-        appState.googleClientId = cfg.googleClientId;
-      }
-      logEvent(`Сервер CPV1 Photo Vault готов: макс. размер контейнера ${formatBytes(cfg.maxUploadBytes || 10485760)}`);
+      state.googleOAuthConfigured = Boolean(cfg.googleOAuthConfigured);
+      state.maxUploadBytes = Number(cfg.maxUploadBytes || 25 * 1024 * 1024);
     }
-
-    if (csrfRes && csrfRes.ok) {
-      const csrfData = await csrfRes.json();
-      appState.csrfToken = csrfData.csrfToken || '';
-    }
-  } catch (err) {
-    logEvent(`Автономный режим: ${err.message}`, 'warn');
+  } catch {
+    // Работаем в оффлайн/локальном режиме
   }
+
+  // Если ключи Google OAuth не настроены (локальный ноутбук / тесты), показываем опцию локального режима
+  document.getElementById('localDemoWrap')?.classList.toggle('hidden', state.googleOAuthConfigured);
+
+  // Если Google вернул вход без галочки Google Диска — сразу показываем помощник с переходом в разрешения Google
+  if (missingDriveFromRedirect) {
+    showScreen('auth');
+    showDrivePermissionRecovery(true);
+    return;
+  }
+
+  // Если реальный Google OAuth настроен — пробуем тихо восстановить сессию (например, сразу после редиректа от Google)
+  if (state.googleOAuthConfigured) {
+    const restoredToken = await refreshGoogleSession(false);
+    if (restoredToken) {
+      state.mode = 'gdrive';
+      await prepareVaultScreen();
+      return;
+    }
+    if (state.drivePermissionMissing) {
+      showScreen('auth');
+      showDrivePermissionRecovery(true);
+      return;
+    }
+  }
+
+  showScreen('auth');
 }
 
-function selectGoogleAccount(name, email) {
-  const cleanEmail = (email || 'ramizech654@gmail.com').trim();
-  const cleanName = (name || cleanEmail.split('@')[0]).trim();
-  const initial = cleanName.charAt(0).toUpperCase() || 'G';
+async function handleSignInGoogle(reconsent = false) {
+  const banner = document.getElementById('authErrorBanner');
+  banner?.classList.add('hidden');
 
-  appState.currentUser = {
-    name: cleanName,
-    email: cleanEmail,
-    initial,
-  };
-  updateUserAndFolderUI();
+  if (!state.googleOAuthConfigured) {
+    if (banner) {
+      banner.textContent =
+        'Для входа через Google необходимо подключить ключи Google Cloud на сервере. Сейчас вы можете открыть локальный режим ниже.';
+      banner.classList.remove('hidden');
+    }
+    document.getElementById('localDemoWrap')?.classList.remove('hidden');
+    return;
+  }
 
-  document.getElementById('authHeaderStep1')?.classList.add('hidden');
-  document.getElementById('authBodyStep1')?.classList.add('hidden');
-  document.getElementById('authHeaderStep2')?.classList.remove('hidden');
-  document.getElementById('authBodyStep2')?.classList.remove('hidden');
-
-  logEvent(`Выбран аккаунт Google: ${cleanEmail}. Запрос разрешения OAuth 2.0 (scope: drive.file).`);
-}
-
-function resetAuthToStep1() {
-  document.getElementById('authHeaderStep2')?.classList.add('hidden');
-  document.getElementById('authBodyStep2')?.classList.add('hidden');
-  document.getElementById('authHeaderStep1')?.classList.remove('hidden');
-  document.getElementById('authBodyStep1')?.classList.remove('hidden');
-}
-
-async function handleConsentContinue() {
-  const btn = document.getElementById('btnConsentContinue');
+  const btn = document.getElementById(reconsent ? 'btnReconsentGoogle' : 'btnSignInGoogle');
   if (btn) btn.disabled = true;
 
   try {
-    const manualToken = document.getElementById('gdriveAccessToken')?.value.trim() || '';
-    if (manualToken) {
-      appState.googleAccessToken = manualToken;
-      appState.mode = 'gdrive';
-    } else {
-      appState.mode = 'sandbox';
-      const urlRes = await fetch('/api/auth/google/url').catch(() => null);
-      if (urlRes && urlRes.ok) {
-        const urlData = await urlRes.json();
-        const stateToken = urlData.state || appState.csrfToken;
-        const cbRes = await fetch('/api/auth/google/callback', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': stateToken,
-          },
-          body: JSON.stringify({
-            code: `local_oauth_${Date.now()}`,
-            state: stateToken,
-          }),
-        }).catch(() => null);
-
-        if (cbRes && cbRes.ok) {
-          const cbData = await cbRes.json();
-          logEvent(
-            `Авторизация OAuth 2.0 подтверждена для ${appState.currentUser.email} (scope: ${cbData.scope}, HttpOnly cookie установлена).`,
-            'success'
-          );
-        }
-      }
+    const urlPath = reconsent ? '/api/auth/google/url?reconsent=1' : '/api/auth/google/url';
+    const res = await fetch(urlPath, { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok || !data.url) {
+      throw new Error('Не удалось получить ссылку авторизации Google');
     }
-
-    const adapter = getActiveAdapter();
-    const folder = await adapter.ensureVaultFolder();
-    appState.vaultFolderName = folder.name || DEFAULT_VAULT_FOLDER_NAME;
-    appState.vaultFolderId = folder.id || '';
-
-    logEvent(
-      `Папка Google Диска "Мой диск / ${appState.vaultFolderName}" инициализирована (ID: ${appState.vaultFolderId}).`,
-      'success'
-    );
-
-    const hintEl = document.getElementById('vaultScreenHint');
-    const mainBtn = document.getElementById('btnOpenVaultMain');
-    const existingMeta = await adapter.loadVaultMeta().catch(() => null);
-
-    if (existingMeta) {
-      if (hintEl) {
-        hintEl.innerHTML = `В папке <code>Мой диск / ${appState.vaultFolderName}</code> найден файл ключей <code>vault-meta.json</code> (<code>PBKDF2 ${existingMeta.kdf?.iterations || PBKDF2_ITERATIONS} итераций</code>). Введите мастер-пароль для расшифровки.`;
-      }
-      if (mainBtn) mainBtn.textContent = 'Разблокировать и открыть CPV1 Photo Vault';
-    } else {
-      if (hintEl) {
-        hintEl.innerHTML = `Папка <code>Мой диск / ${appState.vaultFolderName}</code> готова. Нажмите кнопку ниже, чтобы сгенерировать 256-битный ключ <code>DEK</code> и сохранить <code>vault-meta.json</code>.`;
-      }
-      if (mainBtn) mainBtn.textContent = 'Создать сейф и открыть CPV1 Photo Vault';
-    }
-
-    showScreen('vault');
+    // Прямой браузерный переход — идеально работает на iOS Safari, Android Chrome/Firefox и ПК без блокировки попапов
+    window.location.assign(data.url);
   } catch (err) {
-    logEvent(`Ошибка инициализации папки Google Диска: ${err.message}`, 'error');
-    alert(`Ошибка: ${err.message}`);
-  } finally {
+    if (banner) {
+      banner.textContent = err.message || 'Ошибка подключения к серверу';
+      banner.classList.remove('hidden');
+    }
     if (btn) btn.disabled = false;
   }
 }
 
-// ============================================================================
-// ПРОГРЕСС-ОКНО ЗАГРУЗКИ (ПРАВЫЙ НИЖНИЙ УГОЛ)
-// ============================================================================
-
-function showUploadToast(titleText) {
-  const toast = document.getElementById('uploadToast');
-  const titleEl = document.getElementById('uploadToastTitle');
-  if (titleEl && titleText) titleEl.textContent = titleText;
-  toast?.classList.remove('hidden');
-
-  if (appState.uploadToastTimer) {
-    clearTimeout(appState.uploadToastTimer);
-    appState.uploadToastTimer = null;
-  }
-}
-
-function scheduleHideUploadToast(delayMs = 4200) {
-  if (appState.uploadToastTimer) {
-    clearTimeout(appState.uploadToastTimer);
-  }
-  appState.uploadToastTimer = setTimeout(() => {
-    document.getElementById('uploadToast')?.classList.add('hidden');
-  }, delayMs);
-}
-
-function updatePipelineStep(stepNum, statusText, stateClass = 'active') {
-  showUploadToast(
-    stateClass === 'done'
-      ? `Загрузка в ${appState.vaultFolderName} завершена`
-      : stateClass === 'error'
-        ? 'Ошибка загрузки'
-        : `Загрузка в папку ${appState.vaultFolderName}...`
-  );
-
-  for (let i = 1; i <= 4; i++) {
-    const el = document.getElementById(`pipeStep${i}`);
-    if (!el) continue;
-    if (i < stepNum) {
-      el.className = 'pipe-step done';
-    } else if (i === stepNum) {
-      el.className = `pipe-step ${stateClass}`;
-    } else {
-      el.className = 'pipe-step';
-    }
-  }
-  const infoEl = document.getElementById('pipelineStatusText');
-  if (infoEl) infoEl.textContent = statusText;
-
-  if (stateClass === 'done') {
-    scheduleHideUploadToast(4500);
-  }
+async function handleStartLocalDemo() {
+  state.mode = 'sandbox';
+  state.user = {
+    name: 'Локальный режим',
+    email: 'Хранение на этом сервере',
+    picture: '',
+  };
+  await prepareVaultScreen();
 }
 
 // ============================================================================
-// УПРАВЛЕНИЕ КЛЮЧАМИ (KEY WRAPPING): СОЗДАНИЕ, РАЗБЛОКИРОВКА И ВОССТАНОВЛЕНИЕ
+// ЭКРАН 2: ПОДГОТОВКА ПАПКИ НА GOOGLE ДИСКЕ И ВВОД / СОЗДАНИЕ ПАРОЛЯ
 // ============================================================================
 
-async function handleSmartOpenVault() {
-  const mainBtn = document.getElementById('btnOpenVaultMain');
-  if (mainBtn) mainBtn.disabled = true;
+async function prepareVaultScreen() {
+  showScreen('vault');
+  showVaultError('');
+  state.vaultCheckState = 'checking';
+  document.getElementById('vaultLoadingState')?.classList.remove('hidden');
+  document.getElementById('vaultFormState')?.classList.add('hidden');
+  document.getElementById('vaultErrorRetryState')?.classList.add('hidden');
+
   try {
-    const adapter = getActiveAdapter();
+    const adapter = getAdapter();
     await adapter.ensureVaultFolder();
+
+    // Подгружаем реальный профиль и квоту Google Диска (если вошли через Google)
+    if (state.mode === 'gdrive') {
+      const quotaInfo = await adapter.getStorageQuota();
+      if (quotaInfo) {
+        state.quota = { limit: quotaInfo.limit, usage: quotaInfo.usage };
+        if (quotaInfo.user) {
+          state.user = {
+            name: quotaInfo.user.name || state.user.name,
+            email: quotaInfo.user.email || state.user.email,
+            picture: quotaInfo.user.picture || state.user.picture,
+          };
+        }
+        updateUserProfileUI();
+      }
+    }
+
     const existingMeta = await adapter.loadVaultMeta();
     if (existingMeta) {
-      try {
-        await handleUnlockVault(true);
-      } catch {
-        // Если пароль изменен пользователем или старый сейф от другой сессии — пересоздаем сейф с текущим паролем
-        await handleCreateVault();
-      }
+      state.vaultCheckState = 'exists';
+      state.vaultExists = true;
+      state.vaultMeta = existingMeta;
+      configureVaultFormUI('exists');
     } else {
-      await handleCreateVault();
-    }
-  } catch (err) {
-    logEvent(`Ошибка открытия сейфа: ${err.message}`, 'error');
-    alert(`Ошибка: ${err.message}`);
-  } finally {
-    if (mainBtn) mainBtn.disabled = false;
-  }
-}
-
-async function handleCreateVault() {
-  const passwordInput = document.getElementById('vaultPassword');
-  const password = passwordInput ? passwordInput.value.trim() : '';
-  if (password.length < 6) {
-    alert('Введите мастер-пароль (не менее 6 символов)');
-    return;
-  }
-
-  const btn = document.getElementById('btnCreateVault');
-  if (btn) btn.disabled = true;
-
-  try {
-    const adapter = getActiveAdapter();
-    const folder = await adapter.ensureVaultFolder();
-    appState.vaultFolderName = folder.name || DEFAULT_VAULT_FOLDER_NAME;
-    appState.vaultFolderId = folder.id || '';
-
-    // Очищаем старые файлы от предыдущих ключей DEK, чтобы в новом сейфе не было конфликтов ключей
-    try {
-      const oldFiles = await adapter.listFiles();
-      for (const oldFile of oldFiles) {
-        await adapter.deleteFile(oldFile.id).catch(() => {});
+      // Прежде чем разрешить создание новой галереи, подтверждаем отсутствие уже загруженных зашифрованных файлов и индекса
+      const [existingFiles, existingIndex] = await Promise.all([
+        adapter.listFiles(),
+        typeof adapter.loadGalleryIndex === 'function' ? adapter.loadGalleryIndex() : Promise.resolve(null),
+      ]);
+      if ((Array.isArray(existingFiles) && existingFiles.length > 0) || existingIndex !== null) {
+        state.vaultCheckState = 'orphaned_photos';
+        state.vaultExists = true;
+        state.vaultMeta = null;
+        configureVaultFormUI('orphaned_photos');
+      } else {
+        state.vaultCheckState = 'confirmed_absent';
+        state.vaultExists = false;
+        state.vaultMeta = null;
+        configureVaultFormUI('confirmed_absent');
       }
-    } catch {
-      // ignore
     }
 
-    logEvent('Вывод ключа KEK (PBKDF2-HMAC-SHA256, 120 000 итераций) и генерация 256-битного ключа DEK...');
-    const { dek, vaultMeta, recoverySecret } = await createVaultKeyBundle(password, 120000);
-    appState.dek = dek;
-    appState.vaultMeta = vaultMeta;
-    appState.recoverySecret = recoverySecret;
-
-    await adapter.saveVaultMeta(vaultMeta);
-
-    setStatusBadge(true);
-    const recBox = document.getElementById('recoverySecretBox');
-    if (recBox) recBox.value = recoverySecret;
-    document.getElementById('recoveryPanel')?.classList.remove('hidden');
-
-    logEvent(
-      `Файл ключей vault-meta.json сохранен в "Мой диск / ${appState.vaultFolderName}" (AAD=${vaultMeta.wrappedKey.aadHex}).`,
-      'success'
-    );
-
-    showScreen('gallery');
-    await handleGenerateDemoCollection();
+    document.getElementById('vaultLoadingState')?.classList.add('hidden');
+    document.getElementById('vaultErrorRetryState')?.classList.add('hidden');
+    document.getElementById('vaultFormState')?.classList.remove('hidden');
+    if (state.screen === 'vault') {
+      if (state.vaultCheckState === 'orphaned_photos') {
+        document.getElementById('restorePasswordInput')?.focus();
+      } else {
+        document.getElementById('vaultPassword')?.focus();
+      }
+    }
   } catch (err) {
-    logEvent(`Ошибка создания сейфа: ${err.message}`, 'error');
-    alert(`Ошибка создания сейфа: ${err.message}`);
-  } finally {
-    if (btn) btn.disabled = false;
+    if (state.mode === 'gdrive' && isDrivePermissionError(err)) {
+      await handleDrivePermissionMissing();
+      return;
+    }
+    // Критическая защита от перезаписи хранилища: при сетевом сбое НЕ показываем форму создания новой галереи!
+    state.vaultCheckState = 'error';
+    state.vaultExists = false;
+    state.vaultMeta = null;
+    document.getElementById('vaultLoadingState')?.classList.add('hidden');
+    document.getElementById('vaultFormState')?.classList.add('hidden');
+    document.getElementById('vaultErrorRetryState')?.classList.remove('hidden');
+    const detail = document.getElementById('vaultRetryErrorDetail');
+    if (detail) {
+      detail.textContent = `Ошибка проверки хранилища: ${err.message || 'Нет ответа от сервера'}`;
+      detail.classList.remove('hidden');
+    }
   }
 }
 
-async function handleUnlockVault(silentError = false) {
-  const passwordInput = document.getElementById('vaultPassword');
-  const password = passwordInput ? passwordInput.value.trim() : '';
-  if (!password) {
-    alert('Введите мастер-пароль');
+function configureVaultFormUI(modeOrExists) {
+  const mode =
+    modeOrExists === true
+      ? 'exists'
+      : modeOrExists === false
+        ? 'confirmed_absent'
+        : modeOrExists || 'exists';
+
+  const heading = document.getElementById('vaultHeading');
+  const subtitle = document.getElementById('vaultSubtitle');
+  const vaultForm = document.getElementById('vaultForm');
+  const confirmField = document.getElementById('confirmPasswordField');
+  const strengthRow = document.getElementById('strengthRow');
+  const resetLinkWrap = document.getElementById('resetVaultLinkWrap');
+  const recoveryBox = document.getElementById('recoveryRestoreBox');
+  const submitBtn = document.getElementById('btnVaultSubmit');
+  const passInput = document.getElementById('vaultPassword');
+  const confirmInput = document.getElementById('vaultPasswordConfirm');
+
+  if (passInput) passInput.value = '';
+  if (confirmInput) confirmInput.value = '';
+
+  if (mode === 'orphaned_photos') {
+    if (heading) heading.textContent = 'Требуется резервный ключ';
+    if (subtitle) {
+      subtitle.textContent =
+        'В папке найдены ваши зашифрованные фото, но файл настроек (vault-meta.json) отсутствует. Восстановите доступ по сохранённому резервному ключу ниже — создание нового ключа заблокировано, чтобы защитить ваши снимки.';
+    }
+    vaultForm?.classList.add('hidden');
+    recoveryBox?.classList.remove('hidden');
+    resetLinkWrap?.classList.remove('hidden');
+  } else if (mode === 'exists') {
+    if (heading) heading.textContent = 'Введите пароль';
+    if (subtitle) subtitle.textContent = 'Введите пароль, который вы придумали при первом входе';
+    vaultForm?.classList.remove('hidden');
+    confirmField?.classList.add('hidden');
+    strengthRow?.classList.add('hidden');
+    recoveryBox?.classList.add('hidden');
+    resetLinkWrap?.classList.remove('hidden');
+    if (submitBtn) submitBtn.textContent = 'Открыть галерею';
+  } else {
+    if (heading) heading.textContent = 'Придумайте пароль';
+    if (subtitle) {
+      subtitle.textContent =
+        'Этот пароль защитит все ваши фотографии. Придумайте отдельный пароль (отличный от пароля Google).';
+    }
+    vaultForm?.classList.remove('hidden');
+    confirmField?.classList.remove('hidden');
+    strengthRow?.classList.remove('hidden');
+    recoveryBox?.classList.add('hidden');
+    resetLinkWrap?.classList.add('hidden');
+    if (submitBtn) submitBtn.textContent = 'Создать и открыть галерею';
+  }
+}
+
+async function handleConfirmResetVault() {
+  const modal = document.getElementById('confirmResetModal');
+  const btn = document.getElementById('btnConfirmResetVault');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Очищаем…';
+  }
+
+  try {
+    const adapter = getAdapter();
+    if (typeof adapter.deleteAllVaultData === 'function') {
+      await adapter.deleteAllVaultData();
+    } else {
+      await adapter.ensureVaultFolder();
+      const oldFiles = await adapter.listFiles().catch(() => []);
+      for (const f of oldFiles) {
+        await adapter.deleteFile(f.id).catch(() => {});
+      }
+      await adapter.deleteVaultMeta().catch(() => {});
+    }
+
+    clearRamSecrets();
+    state.vaultMeta = null;
+    state.vaultExists = false;
+    state.vaultCheckState = 'confirmed_absent';
+    state.recoverySecret = '';
+    showVaultError('');
+    configureVaultFormUI('confirmed_absent');
+    modal?.classList.add('hidden');
+    document.getElementById('vaultPassword')?.focus();
+  } catch (err) {
+    showVaultError(`Не удалось сбросить альбом: ${err.message}`);
+    modal?.classList.add('hidden');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Сбросить и задать новый';
+    }
+  }
+}
+
+async function handleVaultFormSubmit(e) {
+  e.preventDefault();
+  showVaultError('');
+
+  const pass = (document.getElementById('vaultPassword')?.value || '').trim();
+  const confirm = (document.getElementById('vaultPasswordConfirm')?.value || '').trim();
+  const btn = document.getElementById('btnVaultSubmit');
+
+  if (pass.length < 6) {
+    showVaultError('Пароль должен содержать не менее 6 символов.');
     return;
   }
 
-  const btn = document.getElementById('btnUnlockVault');
-  if (btn) btn.disabled = true;
+  if (!state.vaultExists) {
+    if (state.vaultCheckState !== 'confirmed_absent') {
+      showVaultError('Невозможно создать хранилище без подтверждённой проверки Google Диска. Нажмите «Повторить».');
+      return;
+    }
+    if (pass !== confirm) {
+      showVaultError('Пароли не совпадают. Проверьте ввод.');
+      return;
+    }
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = state.vaultExists ? 'Открываем галерею…' : 'Настраиваем защиту…';
+  }
 
   try {
-    const adapter = getActiveAdapter();
-    const folder = await adapter.ensureVaultFolder();
-    appState.vaultFolderName = folder.name || DEFAULT_VAULT_FOLDER_NAME;
-    appState.vaultFolderId = folder.id || '';
+    const adapter = getAdapter();
+    let justCreatedVault = false;
+    if (state.vaultExists) {
+      const meta = state.vaultMeta || (await adapter.loadVaultMeta());
+      if (!meta) {
+        throw new Error('Файл настроек альбома не найден. Попробуйте восстановление по резервному ключу.');
+      }
+      const { dek } = await unlockVaultKeyBundle(pass, meta);
+      state.dek = dek;
+      state.vaultMeta = meta;
+      state.recoverySecret = await exportMasterRecoveryKey(dek);
+    } else {
+      // Повторная защита от гонки: убеждаемся, что vault-meta.json не появился на Диске до создания нового ключа
+      const recheckMeta = await adapter.loadVaultMeta();
+      if (recheckMeta) {
+        state.vaultMeta = recheckMeta;
+        state.vaultExists = true;
+        state.vaultCheckState = 'exists';
+        configureVaultFormUI('exists');
+        showVaultError('На Google Диске уже найдена существующая галерея. Введите ваш действующий пароль.');
+        return;
+      }
 
-    const vaultMeta = await adapter.loadVaultMeta();
-    if (!vaultMeta) {
-      throw new Error(`Файл vault-meta.json не найден в папке ${appState.vaultFolderName}. Нажмите «Создать новый сейф».`);
+      // 300 000 итераций PBKDF2-HMAC-SHA256: повышенная стойкость (>= 100 000 по ТЗ) и быстро на смартфонах
+      const { dek, vaultMeta } = await createVaultKeyBundle(pass, 300000);
+      await adapter.saveVaultMeta(vaultMeta, { overwriteExisting: false });
+      state.dek = dek;
+      state.vaultMeta = vaultMeta;
+      state.recoverySecret = await exportMasterRecoveryKey(dek);
+      state.vaultExists = true;
+      state.vaultCheckState = 'exists';
+      justCreatedVault = true;
     }
 
-    const { dek } = await unlockVaultKeyBundle(password, vaultMeta);
-    appState.dek = dek;
-    appState.vaultMeta = vaultMeta;
-    appState.recoverySecret = exportRecoverySecret(vaultMeta);
-
-    setStatusBadge(true);
-    const recBox = document.getElementById('recoverySecretBox');
-    if (recBox) recBox.value = appState.recoverySecret;
-
-    logEvent('Ключ DEK успешно расшифрован в оперативную память браузера.', 'success');
-
     showScreen('gallery');
+    if (justCreatedVault) {
+      openRecoveryOnboardingModal(state.recoverySecret);
+    }
     await refreshGallery();
-
-    // Если после очистки нерасшифровываемых старых файлов галерея пуста — автоматически создаем 4 свежих демо-фото
-    if (appState.galleryItems.length === 0) {
-      await handleGenerateDemoCollection();
-    }
   } catch (err) {
-    logEvent(`Ошибка разблокировки: ${err.message}`, 'error');
-    if (silentError) throw err;
-    alert(`Неверный мастер-пароль или поврежденные метаданные: ${err.message}`);
+    const msg = String(err.message || '');
+    if (msg.includes('VAULT_META_ALREADY_EXISTS')) {
+      await prepareVaultScreen();
+      showVaultError('Обнаружено существующее хранилище. Введите ваш прежний пароль.');
+    } else if (msg.includes('WRONG_PASSWORD') || msg.includes('UNWRAP_AUTH_FAILED')) {
+      showVaultError('Неверный пароль. Попробуйте ещё раз.');
+    } else {
+      showVaultError(`Не удалось открыть галерею: ${msg}`);
+    }
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = state.vaultExists ? 'Открыть галерею' : 'Создать и открыть галерею';
+    }
   }
 }
 
-function handleExportRecovery() {
-  if (!appState.vaultMeta) return;
-  const secret = exportRecoverySecret(appState.vaultMeta);
-  appState.recoverySecret = secret;
-  const panel = document.getElementById('recoveryPanel');
-  const box = document.getElementById('recoverySecretBox');
-  if (box) box.value = secret;
-  panel?.classList.remove('hidden');
-  logEvent('Экспортирован Recovery Secret (соль PBKDF2 + зашифрованный DEK).');
-}
+/**
+ * Безопасное восстановление доступа по резервному ключу (БЕЗ старого пароля для CPV1-KEY:...):
+ * 1. Импортирует прямой 256-битный ключ восстановления CPV1-KEY:... (старый пароль не нужен!).
+ * 2. Сначала проверяет, что ключ действительно расшифровывает существующую галерею (индекс или снимок).
+ * 3. Если пользователь указал новый пароль — переобёртывает ключ и обновляет vault-meta.json (только после проверки!).
+ * 4. Сохраняет обратную совместимость со старыми ключами CPV1-RECOVERY:... (не перезаписывая существующий vault-meta.json).
+ */
+async function handleExecuteRestore() {
+  showVaultError('');
+  const keyStr = (document.getElementById('restoreKeyInput')?.value || '').trim();
+  const newPass = (document.getElementById('restorePasswordInput')?.value || '').trim();
 
-function handleLockVault() {
-  appState.dek = null;
-  appState.galleryItems = [];
-  appState.filteredItems = [];
-  setStatusBadge(false);
-  renderGalleryGrid();
-  resetAuthToStep1();
-  showScreen('auth');
-  logEvent('Сессия завершена: ключи DEK очищены из оперативной памяти.', 'info');
-}
-
-function handleWipeBrowserMemory() {
-  const savedRecovery = appState.recoverySecret;
-  appState.dek = null;
-  appState.vaultMeta = null;
-  appState.galleryItems = [];
-  appState.filteredItems = [];
-
-  try {
-    localStorage.clear();
-    sessionStorage.clear();
-  } catch {
-    // ignore
-  }
-
-  setStatusBadge(false);
-  renderGalleryGrid();
-
-  document.getElementById('securityModal')?.classList.add('hidden');
-  showScreen('vault');
-  document.getElementById('vaultRestoreDrawer')?.classList.remove('hidden');
-
-  const restoreInput = document.getElementById('restoreSecretInput');
-  if (restoreInput && savedRecovery && !restoreInput.value) {
-    restoreInput.value = savedRecovery;
-  }
-
-  logEvent('ИМИТАЦИЯ ЧИСТОГО БРАУЗЕРА: ключи DEK, кэш и превью удалены из памяти вкладки.', 'warn');
-}
-
-async function handleExecuteCleanRestore() {
-  const restorePassEl = document.getElementById('restorePasswordInput');
-  const vaultPassEl = document.getElementById('vaultPassword');
-  const password = restorePassEl?.value.trim() || vaultPassEl?.value.trim() || '';
-  const recoverySecretInput = document.getElementById('restoreSecretInput')?.value.trim() || '';
-
-  if (!password) {
-    alert('Введите мастер-пароль для восстановления');
+  if (!keyStr) {
+    showVaultError('Вставьте сохранённый резервный ключ восстановления (CPV1-KEY:...).');
     return;
   }
 
+  const btn = document.getElementById('btnExecuteRestore');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Проверяем ключ…';
+  }
+
   try {
-    const adapter = getActiveAdapter();
+    const adapter = getAdapter();
     await adapter.ensureVaultFolder();
 
-    let sourceMetaOrSecret = recoverySecretInput;
-    if (!sourceMetaOrSecret) {
-      const remoteMeta = await adapter.loadVaultMeta();
-      if (!remoteMeta) {
-        throw new Error('Вставьте строку Recovery Secret или сначала создайте сейф');
+    // Получаем актуальное состояние Диска БЕЗ глушения сетевых ошибок
+    const [remoteMeta, remoteIndexBytes, remoteFiles] = await Promise.all([
+      adapter.loadVaultMeta(),
+      typeof adapter.loadGalleryIndex === 'function' ? adapter.loadGalleryIndex() : Promise.resolve(null),
+      adapter.listFiles(),
+    ]);
+
+    const verifyDekAgainstRemoteData = async (candidateDek) => {
+      if (remoteIndexBytes) {
+        try {
+          await unpackGalleryIndex(remoteIndexBytes, candidateDek);
+          return true;
+        } catch {
+          throw new Error('RECOVERY_KEY_MISMATCH');
+        }
       }
-      sourceMetaOrSecret = remoteMeta;
+      if (Array.isArray(remoteFiles) && remoteFiles.length > 0) {
+        const sampleBytes = await adapter.downloadFile(remoteFiles[0].id);
+        try {
+          await decryptCpv1(sampleBytes, candidateDek);
+          return true;
+        } catch {
+          throw new Error('RECOVERY_KEY_MISMATCH');
+        }
+      }
+      return false;
+    };
+
+    // Вариант 1: Прямой аварийный ключ восстановления CPV1-KEY:XXXX-... (старый пароль НЕ требуется!)
+    if (isMasterRecoveryKey(keyStr)) {
+      const dek = await importMasterRecoveryKey(keyStr);
+      await verifyDekAgainstRemoteData(dek);
+
+      if (newPass.length > 0 && newPass.length < 6) {
+        throw new Error('NEW_PASSWORD_TOO_SHORT');
+      }
+      if (!remoteMeta && newPass.length < 6) {
+        throw new Error('NEW_PASSWORD_REQUIRED');
+      }
+
+      let activeMeta = remoteMeta;
+      if (newPass.length >= 6) {
+        // Пользователь задал новый пароль — переобёртываем проверенный DEK новым паролем
+        const { vaultMeta: rewrapped } = await rewrapVaultKeyBundle(dek, newPass, 300000);
+        await adapter.saveVaultMeta(rewrapped, { overwriteExisting: Boolean(remoteMeta) });
+        activeMeta = rewrapped;
+      }
+
+      state.dek = dek;
+      state.vaultMeta = activeMeta;
+      state.vaultExists = true;
+      state.vaultCheckState = 'exists';
+      state.recoverySecret = await exportMasterRecoveryKey(dek);
+
+      showScreen('gallery');
+      await refreshGallery();
+      if (newPass.length >= 6) {
+        showUploadPill('Доступ восстановлен и новый пароль сохранён', 100, 3600);
+      }
+      return;
     }
 
-    const { dek, vaultMeta } = await unlockVaultKeyBundle(password, sourceMetaOrSecret);
-    appState.dek = dek;
-    appState.vaultMeta = vaultMeta;
-    appState.recoverySecret = exportRecoverySecret(vaultMeta);
+    // Вариант 2: Обратная совместимость со старыми ключами формата CPV1-RECOVERY:...
+    if (!newPass) {
+      throw new Error('LEGACY_KEY_NEEDS_PASSWORD');
+    }
 
-    setStatusBadge(true);
-    const recBox = document.getElementById('recoverySecretBox');
-    if (recBox) recBox.value = appState.recoverySecret;
+    const { dek, vaultMeta } = await unlockVaultKeyBundle(newPass, keyStr);
+    const verifiedAgainstData = await verifyDekAgainstRemoteData(dek);
 
-    logEvent('Доступ восстановлен в чистом браузере. Расшифровка контейнеров .cpv1 из папки Google Диска...', 'success');
+    if (remoteMeta) {
+      if (!verifiedAgainstData) {
+        const sameCipher =
+          remoteMeta.wrappedKey?.ciphertextBase64 &&
+          remoteMeta.wrappedKey.ciphertextBase64 === vaultMeta.wrappedKey?.ciphertextBase64;
+        if (!sameCipher) {
+          let sameDek = false;
+          try {
+            const unlockedRemote = await unlockVaultKeyBundle(newPass, remoteMeta);
+            sameDek = await areDeksEqual(dek, unlockedRemote.dek);
+          } catch {
+            sameDek = false;
+          }
+          if (!sameDek) {
+            throw new Error('RECOVERY_META_CONFLICT');
+          }
+        }
+      }
+    } else {
+      await adapter.saveVaultMeta(vaultMeta, { overwriteExisting: false });
+    }
+
+    const activeMeta = remoteMeta || vaultMeta;
+    state.dek = dek;
+    state.vaultMeta = activeMeta;
+    state.vaultExists = true;
+    state.vaultCheckState = 'exists';
+    state.recoverySecret = await exportMasterRecoveryKey(dek);
 
     showScreen('gallery');
     await refreshGallery();
   } catch (err) {
-    logEvent(`Ошибка восстановления: ${err.message}`, 'error');
-    alert(`Ошибка восстановления: ${err.message}`);
+    const msg = String(err.message || '');
+    if (msg === 'NEW_PASSWORD_TOO_SHORT') {
+      showVaultError('Новый пароль должен содержать не менее 6 символов.');
+    } else if (msg === 'NEW_PASSWORD_REQUIRED') {
+      showVaultError('Задайте новый пароль (от 6 символов), чтобы сохранить восстановленный доступ.');
+    } else if (msg === 'LEGACY_KEY_NEEDS_PASSWORD') {
+      showVaultError('Для старого формата ключа (CPV1-RECOVERY) введите пароль в поле ниже.');
+    } else if (msg === 'INVALID_MASTER_RECOVERY_KEY' || msg === 'NOT_A_MASTER_RECOVERY_KEY') {
+      showVaultError('Неверный формат резервного ключа. Проверьте, что код CPV1-KEY:... скопирован полностью.');
+    } else if (msg === 'RECOVERY_KEY_MISMATCH') {
+      showVaultError(
+        'Этот резервный ключ не подходит к фотографиям в вашей галерее (ключ от другой галереи). Данные на Google Диске не изменены.'
+      );
+    } else if (msg === 'RECOVERY_META_CONFLICT') {
+      showVaultError(
+        'На Google Диске уже хранятся другие настройки ключа (vault-meta.json). Чтобы защитить данные, перезапись отменена.'
+      );
+    } else if (msg.includes('WRONG_PASSWORD') || msg.includes('UNWRAP_AUTH_FAILED')) {
+      showVaultError('Неверный пароль для этого резервного ключа.');
+    } else {
+      showVaultError(`Не удалось восстановить доступ: ${msg}`);
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Восстановить доступ';
+    }
   }
 }
 
 // ============================================================================
-// ШИФРОВАНИЕ В БРАУЗЕРЕ И ЗАГРУЗКА В ПАПКУ CryptoPhotos_Vault
+// ЗАШИФРОВАННЫЙ ИНДЕКС ГАЛЕРЕИ, ЛЕНИВЫЕ МИНИАТЮРЫ И ЗАГРУЗКА ОРИГИНАЛА ПО ЗАПРОСУ
 // ============================================================================
 
-async function encryptAndUploadFile(file, skipRefresh = false) {
-  if (!appState.dek) {
-    alert('Сначала откройте сейф мастер-паролем');
+const thumbLoadQueue = [];
+const thumbQueuedIds = new Set();
+let activeThumbWorkers = 0;
+let thumbObserver = null;
+
+function getPreviewUrl(item) {
+  return item?.thumbUrl || item?.fullUrl || '';
+}
+
+function serializeIndexEntries() {
+  const entries = {};
+  for (const item of state.itemCache.values()) {
+    entries[item.id] = {
+      id: item.id,
+      storageName: item.storageName || '',
+      thumbId: item.thumbId || null,
+      encryptedSize: Number(item.encryptedSize || 0),
+      metadata: {
+        name: item.metadata?.name || 'photo.jpg',
+        mimeType: item.metadata?.mimeType || 'image/jpeg',
+        size: Number(item.metadata?.size || 0),
+        timestamp: item.createdAt || item.metadata?.timestamp || new Date().toISOString(),
+        sha256: item.sha256 || item.metadata?.sha256 || '',
+        ...(item.metadata?.width ? { width: Number(item.metadata.width) } : {}),
+        ...(item.metadata?.height ? { height: Number(item.metadata.height) } : {}),
+        ...(item.metadata?.album ? { album: String(item.metadata.album) } : {}),
+        ...(item.metadata?.camera ? { camera: String(item.metadata.camera) } : {}),
+        ...(item.metadata?.dateSource ? { dateSource: String(item.metadata.dateSource) } : {}),
+      },
+    };
+  }
+  return { entries };
+}
+
+function persistGalleryIndex() {
+  const adapter = getAdapter();
+  if (!state.dek || typeof adapter.saveGalleryIndex !== 'function') {
+    return Promise.resolve();
+  }
+  const activeDek = state.dek;
+  state.indexSaveChain = state.indexSaveChain
+    .catch(() => {})
+    .then(async () => {
+      if (!state.dek || state.dek !== activeDek) return;
+      const packet = await packGalleryIndex(serializeIndexEntries(), activeDek);
+      await adapter.saveGalleryIndex(packet);
+    })
+    .catch(() => {
+      // Не прерываем работу UI при временной ошибке обновления индекса
+    });
+  return state.indexSaveChain;
+}
+
+function applyPreviewUrlToDom(itemId, url) {
+  if (!url) return;
+  const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(itemId) : itemId;
+  const nodes = document.querySelectorAll(`[data-thumb-id="${escapedId}"]`);
+  for (const el of nodes) {
+    const img = el.querySelector('img');
+    if (img && img.src !== url) {
+      img.src = url;
+    }
+    el.classList.remove('is-loading-thumb');
+  }
+}
+
+function resetThumbObserver() {
+  if (thumbObserver) {
+    thumbObserver.disconnect();
+    thumbObserver = null;
+  }
+  thumbLoadQueue.length = 0;
+  thumbQueuedIds.clear();
+}
+
+function ensureThumbObserver() {
+  if (thumbObserver || typeof IntersectionObserver === 'undefined') return thumbObserver;
+  const root = document.getElementById('galleryMain') || null;
+  thumbObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target;
+        const itemId = el.getAttribute('data-thumb-id');
+        thumbObserver?.unobserve(el);
+        if (!itemId) continue;
+        const item = state.itemCache.get(itemId);
+        if (!item) continue;
+        const readyUrl = getPreviewUrl(item);
+        if (readyUrl) {
+          applyPreviewUrlToDom(itemId, readyUrl);
+        } else {
+          enqueueThumbLoad(itemId);
+        }
+      }
+    },
+    { root, rootMargin: '250px 0px', threshold: 0.01 }
+  );
+  return thumbObserver;
+}
+
+function observeThumbElement(el, item) {
+  const readyUrl = getPreviewUrl(item);
+  if (readyUrl) {
+    const img = el.querySelector('img');
+    if (img) img.src = readyUrl;
+    el.classList.remove('is-loading-thumb');
+    return;
+  }
+  el.setAttribute('data-thumb-id', item.id);
+  if (!item.thumbId) {
+    // У файла нет отдельной миниатюры — не скачиваем оригинал в сетке, пока пользователь сам не откроет снимок
+    el.classList.remove('is-loading-thumb');
+    return;
+  }
+  el.classList.add('is-loading-thumb');
+  const obs = ensureThumbObserver();
+  if (obs) {
+    obs.observe(el);
+  } else {
+    enqueueThumbLoad(item.id);
+  }
+}
+
+function enqueueThumbLoad(itemId) {
+  if (!itemId || thumbQueuedIds.has(itemId)) return;
+  const item = state.itemCache.get(itemId);
+  if (!item || getPreviewUrl(item) || !item.thumbId) return;
+  thumbQueuedIds.add(itemId);
+  thumbLoadQueue.push(itemId);
+  pumpThumbQueue();
+}
+
+function pumpThumbQueue() {
+  while (activeThumbWorkers < DOWNLOAD_CONCURRENCY && thumbLoadQueue.length > 0 && state.dek) {
+    const nextId = thumbLoadQueue.shift();
+    activeThumbWorkers++;
+    loadThumbnailForItem(nextId)
+      .catch(() => {})
+      .finally(() => {
+        activeThumbWorkers--;
+        thumbQueuedIds.delete(nextId);
+        pumpThumbQueue();
+      });
+  }
+}
+
+async function loadThumbnailForItem(itemId) {
+  const item = state.itemCache.get(itemId);
+  if (!item || !state.dek) return null;
+  if (item.thumbUrl) return item.thumbUrl;
+  if (!item.thumbId) return item.fullUrl || null;
+  if (item._thumbPromise) return item._thumbPromise;
+
+  const adapter = getAdapter();
+  const activeDek = state.dek;
+
+  item._thumbPromise = (async () => {
+    try {
+      const rawThumbBytes = await adapter.downloadFile(item.thumbId);
+      if (!state.dek || state.dek !== activeDek) return null;
+      let thumbBytes;
+      let mimeType = 'image/jpeg';
+      try {
+        const unpacked = await unpackPhotoContainer(rawThumbBytes, activeDek);
+        thumbBytes = unpacked.data;
+        mimeType = unpacked.metadata?.mimeType || 'image/jpeg';
+      } catch {
+        thumbBytes = await decryptCpv1(rawThumbBytes, activeDek);
+      }
+      if (!state.dek || state.dek !== activeDek) return null;
+      const url = URL.createObjectURL(new Blob([thumbBytes], { type: mimeType }));
+      item.thumbUrl = url;
+      applyPreviewUrlToDom(item.id, url);
+      return url;
+    } catch (err) {
+      if (state.mode === 'gdrive' && isDrivePermissionError(err)) {
+        await handleDrivePermissionMissing();
+      }
+      return null;
+    } finally {
+      item._thumbPromise = null;
+    }
+  })();
+
+  return item._thumbPromise;
+}
+
+/**
+ * Скачивает и расшифровывает полноразмерный оригинал ОДНОГО снимка строго по требованию
+ * (только при открытии в Lightbox или при нажатии «Скачать»).
+ */
+async function ensureFullImageLoaded(item) {
+  if (!item || !state.dek) return null;
+  if (item.fullUrl) return item.fullUrl;
+  if (item._fullPromise) return item._fullPromise;
+
+  const adapter = getAdapter();
+  const activeDek = state.dek;
+
+  item._fullPromise = (async () => {
+    try {
+      const rawCpv1Bytes = await adapter.downloadFile(item.id);
+      if (!state.dek || state.dek !== activeDek) return null;
+
+      let metadata;
+      let imageBytes;
+      let sha256;
+      try {
+        const unpacked = await unpackPhotoContainer(rawCpv1Bytes, activeDek);
+        metadata = unpacked.metadata;
+        imageBytes = unpacked.data;
+        sha256 = unpacked.sha256;
+      } catch {
+        imageBytes = await decryptCpv1(rawCpv1Bytes, activeDek);
+        sha256 = await computeSha256Hex(imageBytes);
+        metadata = {
+          ...(item.metadata || {}),
+          name: item.metadata?.name || item.storageName?.replace(/\.(cpv1|enc)$/, '') || 'photo.jpg',
+          mimeType: item.metadata?.mimeType || 'image/jpeg',
+          size: imageBytes.byteLength,
+          timestamp: item.createdAt || new Date().toISOString(),
+          sha256,
+        };
+      }
+
+      if (!state.dek || state.dek !== activeDek) return null;
+
+      const exifInfo = parseExifMetadata(imageBytes);
+      const nameDate = parseDateFromFilename(metadata.name);
+      const effectiveDate =
+        exifInfo.takenAt || nameDate || metadata.timestamp || item.createdAt || new Date().toISOString();
+      const effectiveDateSource =
+        exifInfo.dateSource || (nameDate ? 'filename' : metadata.dateSource || 'file_modified');
+
+      item.metadata = {
+        ...item.metadata,
+        ...metadata,
+        timestamp: effectiveDate,
+        dateSource: effectiveDateSource,
+        camera: metadata.camera || exifInfo.camera || item.metadata?.camera || '',
+        size: imageBytes.byteLength,
+      };
+      item.createdAt = effectiveDate;
+      item.sha256 = sha256;
+      item.encryptedSize = rawCpv1Bytes.byteLength;
+
+      const blob = new Blob([imageBytes], { type: item.metadata.mimeType || 'image/jpeg' });
+      item.fullUrl = URL.createObjectURL(blob);
+      if (!item.thumbUrl) {
+        applyPreviewUrlToDom(item.id, item.fullUrl);
+      }
+      return item.fullUrl;
+    } catch (err) {
+      if (state.mode === 'gdrive' && isDrivePermissionError(err)) {
+        await handleDrivePermissionMissing();
+        return null;
+      }
+      throw err;
+    } finally {
+      item._fullPromise = null;
+    }
+  })();
+
+  return item._fullPromise;
+}
+
+// ============================================================================
+// ЗАГРУЗКА ФОТОГРАФИЙ И ЦЕЛЫХ ПАПОК В GOOGLE ДИСК (С СОЗДАНИЕМ ЗАШИФРОВАННОЙ МИНИАТЮРЫ)
+// ============================================================================
+
+async function uploadSelectedFiles(rawFiles) {
+  if (!state.dek) return;
+  const imageFiles = Array.from(rawFiles || []).filter(isImageFile);
+
+  if (imageFiles.length === 0) {
+    showUploadPill('Не найдено поддерживаемых изображений', 100, 3200);
     return;
   }
 
-  try {
-    const arrayBuf = await file.arrayBuffer();
-    const plainBytes = new Uint8Array(arrayBuf);
+  const total = imageFiles.length;
+  let uploadedCount = 0;
+  let skippedTooBig = 0;
+  let failedCount = 0;
 
-    updatePipelineStep(
-      1,
-      `Вычисление SHA-256 оригинала "${file.name}" (${formatBytes(plainBytes.byteLength)})...`
-    );
-    const originalSha256 = await computeSha256Hex(plainBytes);
+  showUploadPill(`Подготовка к загрузке (${total})…`, 5);
 
-    updatePipelineStep(
-      2,
-      `Шифрование в браузере (AES-256-GCM, IV 96 бит, AAD="CPV1\\x01")...`
-    );
-    const { packet } = await packPhotoContainer(plainBytes, appState.dek, {
-      name: file.name,
-      mimeType: file.type || 'image/jpeg',
-      timestamp: new Date().toISOString(),
+  const adapter = getAdapter();
+
+  for (let i = 0; i < total; i++) {
+    const file = imageFiles[i];
+    const pct = Math.round(((i + 0.3) / total) * 100);
+    showUploadPill(`Загрузка фотографий: ${i + 1} из ${total}…`, pct);
+
+    // В локальном режиме проверяем лимит сервера; на реальном Google Диске resumable upload поддерживает большие фото
+    if (state.mode === 'sandbox' && file.size > state.maxUploadBytes) {
+      skippedTooBig++;
+      continue;
+    }
+
+    try {
+      const [arrayBuf, thumbInfo] = await Promise.all([
+        file.arrayBuffer(),
+        generateThumbnailAndDimensions(file),
+      ]);
+      const plainBytes = new Uint8Array(arrayBuf);
+      const album = extractAlbumFromFile(file);
+      // Извлекаем реальную дату съёмки из EXIF (DateTimeOriginal) или имени файла для таймлайна
+      const photoMeta = resolvePhotoMetadata(plainBytes, file);
+      const photoDate = photoMeta.takenAt;
+      const mimeType = file.type || 'image/jpeg';
+
+      // 1. Шифруем и загружаем лёгкую миниатюру (до отправки в Drive — 100% E2EE)
+      let thumbId = null;
+      let thumbUrl = '';
+      if (thumbInfo.thumbBytes && typeof adapter.uploadThumbnail === 'function') {
+        const { packet: thumbPacket } = await packPhotoContainer(thumbInfo.thumbBytes, state.dek, {
+          name: 'thumb.jpg',
+          mimeType: thumbInfo.thumbMimeType,
+          timestamp: photoDate,
+        });
+        const uploadedThumb = await adapter.uploadThumbnail(thumbPacket);
+        thumbId = uploadedThumb?.id || null;
+        if (thumbInfo.thumbBlob) {
+          thumbUrl = URL.createObjectURL(thumbInfo.thumbBlob);
+        }
+      }
+
+      // 2. Шифруем и загружаем полноразмерный оригинал .cpv1
+      const { packet, metadata, sha256 } = await packPhotoContainer(plainBytes, state.dek, {
+        name: file.name,
+        mimeType,
+        timestamp: photoDate,
+        width: thumbInfo.width,
+        height: thumbInfo.height,
+        album,
+        camera: photoMeta.camera,
+        dateSource: photoMeta.dateSource,
+      });
+
+      // Zero-Knowledge: в облаке используем случайное обезличенное имя файла — оригинальное имя, дата и камера зашифрованы внутри .cpv1
+      const opaqueName =
+        state.mode === 'gdrive'
+          ? `cpv1_${crypto.randomUUID()}.cpv1`
+          : `${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}.cpv1`;
+      const uploaded = await adapter.uploadFile(opaqueName, packet, { kind: 'photo' });
+
+      // Сразу кладём в локальный кэш ObjectURL, чтобы не скачивать только что загруженное фото обратно с Диска
+      const fullUrl = URL.createObjectURL(new Blob([plainBytes], { type: mimeType }));
+      const newItem = {
+        id: uploaded.id,
+        storageName: uploaded.name || opaqueName,
+        thumbId,
+        encryptedSize: packet.byteLength,
+        createdAt: metadata.timestamp,
+        metadata,
+        sha256,
+        thumbUrl: thumbUrl || fullUrl,
+        fullUrl,
+      };
+      state.itemCache.set(newItem.id, newItem);
+      state.items.unshift(newItem);
+      state.items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      uploadedCount++;
+      renderCurrentView();
+
+      if (uploadedCount % 5 === 0) {
+        await persistGalleryIndex();
+      }
+    } catch (err) {
+      if (state.mode === 'gdrive' && isDrivePermissionError(err)) {
+        document.getElementById('uploadPill')?.classList.add('hidden');
+        await handleDrivePermissionMissing();
+        return;
+      }
+      failedCount++;
+    }
+  }
+
+  if (uploadedCount > 0) {
+    await persistGalleryIndex();
+  }
+
+  let summary = `Готово: загружено ${uploadedCount} из ${total}`;
+  if (skippedTooBig > 0) summary += ` (пропущено больших: ${skippedTooBig})`;
+  if (failedCount > 0) summary += ` (ошибок: ${failedCount})`;
+  showUploadPill(summary, 100, 3800);
+
+  // Обновляем квоту Google Диска в фоне
+  if (state.mode === 'gdrive') {
+    adapter.getStorageQuota().then((q) => {
+      if (q) {
+        state.quota = { limit: q.limit, usage: q.usage };
+        updateCountsAndStorage();
+      }
     });
-
-    const headerHex = bytesToHex(packet.slice(0, 5));
-    updatePipelineStep(
-      3,
-      `Упаковка в .cpv1 (${formatBytes(packet.byteLength)}, сигнатура 0x${headerHex})...`
-    );
-
-    const adapter = getActiveAdapter();
-    const safeFileName = `${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}.cpv1`;
-    const uploaded = await adapter.uploadFile(safeFileName, packet, {
-      originalSize: plainBytes.byteLength,
-      sha256: originalSha256,
-    });
-
-    updatePipelineStep(
-      4,
-      `Сохранено на Google Диске: Мой диск / ${appState.vaultFolderName} / ${safeFileName}`,
-      'done'
-    );
-
-    logEvent(
-      `Сохранен контейнер ${safeFileName} (${formatBytes(packet.byteLength)}, AAD=0x${headerHex}, ID=${uploaded.id}).`,
-      'success'
-    );
-
-    if (!skipRefresh) {
-      await refreshGallery();
-    }
-  } catch (err) {
-    updatePipelineStep(1, `Ошибка: ${err.message}`, 'error');
-    logEvent(`Ошибка шифрования файла ${file.name}: ${err.message}`, 'error');
   }
 }
 
-// ============================================================================
-// ГЕНЕРАЦИЯ РЕАЛИСТИЧНЫХ ПЕЙЗАЖНЫХ ФОТОГРАФИЙ НА CANVAS
-// ============================================================================
+// Рекурсивное чтение папок при перетаскивании мышкой (Drag & Drop папок на ПК)
+async function readDroppedItems(dataTransfer) {
+  const items = Array.from(dataTransfer?.items || []);
+  const entries = items
+    .map((it) => (typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null))
+    .filter(Boolean);
 
-async function createScenicCanvasPhoto(themeIndex = 0) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 960;
-  canvas.height = 640;
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
-
-  const scenes = [
-    {
-      filename: 'IMG_20261115_184210_Alps.jpg',
-      sky: ['#1E293B', '#7C2D12', '#EA580C', '#FDE047'],
-      sunColor: 'rgba(254, 240, 138, 0.95)',
-      sunX: 0.72,
-      sunY: 0.34,
-      ridges: ['#431407', '#1E293B', '#0F172A'],
-    },
-    {
-      filename: 'IMG_20261115_211504_Aurora.jpg',
-      sky: ['#020617', '#064E3B', '#0D9488', '#6EE7B7'],
-      sunColor: 'rgba(167, 243, 208, 0.8)',
-      sunX: 0.28,
-      sunY: 0.26,
-      ridges: ['#064E3B', '#0F172A', '#020617'],
-    },
-    {
-      filename: 'IMG_20261114_163019_Dolomites.jpg',
-      sky: ['#0C4A6E', '#0284C7', '#38BDF8', '#E0F2FE'],
-      sunColor: 'rgba(255, 255, 255, 0.95)',
-      sunX: 0.65,
-      sunY: 0.24,
-      ridges: ['#334155', '#1E293B', '#0F172A'],
-    },
-    {
-      filename: 'IMG_20261114_195542_Lake.jpg',
-      sky: ['#311042', '#701A75', '#DB2777', '#FBBF24'],
-      sunColor: 'rgba(253, 224, 71, 0.92)',
-      sunX: 0.48,
-      sunY: 0.38,
-      ridges: ['#3B0764', '#1E1B4B', '#090D16'],
-    },
-  ];
-
-  const s = scenes[themeIndex % scenes.length];
-
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-  skyGrad.addColorStop(0, s.sky[0]);
-  skyGrad.addColorStop(0.42, s.sky[1]);
-  skyGrad.addColorStop(0.76, s.sky[2]);
-  skyGrad.addColorStop(1, s.sky[3]);
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, w, h);
-
-  const cx = w * s.sunX;
-  const cy = h * s.sunY;
-  const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 160);
-  glow.addColorStop(0, s.sunColor);
-  glow.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
-  glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 160, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = s.sunColor;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
-  ctx.fill();
-
-  const layers = [
-    { base: h * 0.56, amp: 82, freq: 0.0055, seed: 1.4 + themeIndex, color: s.ridges[0] },
-    { base: h * 0.68, amp: 60, freq: 0.0082, seed: 2.9 + themeIndex, color: s.ridges[1] },
-    { base: h * 0.81, amp: 36, freq: 0.0115, seed: 4.6 + themeIndex, color: s.ridges[2] },
-  ];
-
-  for (const layer of layers) {
-    ctx.fillStyle = layer.color;
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let x = 0; x <= w; x += 12) {
-      const y =
-        layer.base -
-        Math.sin(x * layer.freq + layer.seed) * layer.amp -
-        Math.cos(x * layer.freq * 2.15 - layer.seed) * (layer.amp * 0.4);
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
-    ctx.fill();
+  if (entries.length === 0) {
+    return Array.from(dataTransfer?.files || []);
   }
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-  return new File([blob], s.filename, { type: 'image/jpeg' });
-}
-
-async function handleGenerateDemoPhoto() {
-  if (!appState.dek) return;
-  const idx = Math.floor(Math.random() * 4);
-  const file = await createScenicCanvasPhoto(idx);
-  await encryptAndUploadFile(file);
-}
-
-async function handleGenerateDemoCollection() {
-  if (!appState.dek) return;
-  const btn = document.getElementById('btnGenerateDemoCollection');
-  if (btn) btn.disabled = true;
-  try {
-    for (let i = 0; i < 4; i++) {
-      const file = await createScenicCanvasPhoto(i);
-      await encryptAndUploadFile(file, true);
+  const files = [];
+  async function walkEntry(entry, prefix = '') {
+    if (entry.isFile) {
+      const file = await new Promise((resolve) => entry.file(resolve, () => resolve(null)));
+      if (file) {
+        if (prefix) {
+          try {
+            file._relativePath = `${prefix}/${file.name}`;
+          } catch {
+            // ignore
+          }
+        }
+        files.push(file);
+      }
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const readBatch = () =>
+        new Promise((resolve) => reader.readEntries(resolve, () => resolve([])));
+      let batch = await readBatch();
+      while (batch.length > 0) {
+        for (const child of batch) {
+          await walkEntry(child, prefix ? `${prefix}/${entry.name}` : entry.name);
+        }
+        batch = await readBatch();
+      }
     }
-    await refreshGallery();
-  } finally {
-    if (btn) btn.disabled = false;
   }
+
+  for (const entry of entries) {
+    await walkEntry(entry, '');
+  }
+  return files;
 }
 
 // ============================================================================
-// ТЕСТ БЛОКИРОВКИ ОТКРЫТОГО JPEG НА СЕРВЕРЕ (SECURITY GATE)
+// ОТКРЫТИЕ ГАЛЕРЕИ: ТОЛЬКО ЗАШИФРОВАННЫЙ ИНДЕКС + МИНИАТЮРЫ ВИДИМЫХ ФОТО + МИГРАЦИЯ СТАРЫХ ФОТО
 // ============================================================================
 
-async function handleTestPlaintextRejection() {
-  logEvent('Проверка Security Gate: отправка незашифрованного JPEG (FF D8 FF E0) на сервер...', 'warn');
-  const fakePlainJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+async function migrateLegacyPhotos(legacyFiles) {
+  if (!state.dek || legacyFiles.length === 0) return;
+  const adapter = getAdapter();
+  const activeDek = state.dek;
+  let migratedCount = 0;
 
-  try {
-    const res = await fetch('/api/sandbox/files', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'X-Object-Name': 'unencrypted_leak.jpg',
-      },
-      body: fakePlainJpeg,
-    });
-    const body = await res.json().catch(() => ({}));
-    if (res.status === 400 || res.status === 422) {
-      logEvent(
-        `ЗАЩИТА СРАБОТАЛА: Сервер отклонил открытый JPEG (HTTP ${res.status}, code="${body.code || body.error}", reason="${body.reason || ''}").`,
-        'success'
-      );
-      alert(`Защита сервера сработала!\nHTTP ${res.status}: ${body.code || body.error}\nПричина: ${body.reason || ''}`);
-    } else {
-      logEvent(`Неожиданный статус ответа: HTTP ${res.status}`, 'error');
-    }
-  } catch (err) {
-    logEvent(`Ошибка проверки: ${err.message}`, 'error');
-  }
-}
-
-// ============================================================================
-// ЗАГРУЗКА ФАЙЛОВ ИЗ ПАПКИ CryptoPhotos_Vault, РАСШИФРОВКА И ОТРИСОВКА СЕТКИ
-// ============================================================================
-
-async function refreshGallery() {
-  if (!appState.dek) return;
-  const adapter = getActiveAdapter();
-
-  try {
-    const files = await adapter.listFiles();
-    const decryptedItems = [];
-
-    for (const f of files) {
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < legacyFiles.length && state.dek === activeDek) {
+      const f = legacyFiles[cursor++];
       try {
         const rawCpv1Bytes = await adapter.downloadFile(f.id);
+        if (state.dek !== activeDek) return;
+
         let metadata;
         let imageBytes;
         let sha256;
-
         try {
-          const unpacked = await unpackPhotoContainer(rawCpv1Bytes, appState.dek);
+          const unpacked = await unpackPhotoContainer(rawCpv1Bytes, activeDek);
           metadata = unpacked.metadata;
           imageBytes = unpacked.data;
           sha256 = unpacked.sha256;
         } catch {
-          imageBytes = await decryptCpv1(rawCpv1Bytes, appState.dek);
+          imageBytes = await decryptCpv1(rawCpv1Bytes, activeDek);
           sha256 = await computeSha256Hex(imageBytes);
           metadata = {
             name: f.name.replace(/\.(cpv1|enc)$/, ''),
@@ -942,503 +1576,1140 @@ async function refreshGallery() {
           };
         }
 
-        const mimeType = metadata.mimeType || 'image/jpeg';
-        // Используем надежный Base64 Data URL, чтобы превью гарантированно отображалось и не инвалидировалось
-        const dataUrl = `data:${mimeType};base64,${bytesToBase64(imageBytes)}`;
+        if (state.dek !== activeDek) return;
 
-        decryptedItems.push({
+        const exifInfo = parseExifMetadata(imageBytes);
+        const nameDate = parseDateFromFilename(metadata.name);
+        const effectiveDate =
+          exifInfo.takenAt || nameDate || metadata.timestamp || f.createdAt || new Date().toISOString();
+        const effectiveDateSource =
+          exifInfo.dateSource || (nameDate ? 'filename' : metadata.dateSource || 'file_modified');
+        if (exifInfo.camera && !metadata.camera) metadata.camera = exifInfo.camera;
+        metadata.timestamp = effectiveDate;
+        metadata.dateSource = effectiveDateSource;
+
+        const fullBlob = new Blob([imageBytes], { type: metadata.mimeType || 'image/jpeg' });
+        const thumbInfo = await generateThumbnailAndDimensions(fullBlob);
+        if (thumbInfo.width && !metadata.width) metadata.width = thumbInfo.width;
+        if (thumbInfo.height && !metadata.height) metadata.height = thumbInfo.height;
+
+        // Создаём и загружаем зашифрованную миниатюру один раз, чтобы при следующих открытиях оригинал больше не скачивался!
+        let thumbId = null;
+        let thumbUrl = '';
+        if (thumbInfo.thumbBytes && typeof adapter.uploadThumbnail === 'function') {
+          try {
+            const { packet: thumbPacket } = await packPhotoContainer(thumbInfo.thumbBytes, activeDek, {
+              name: 'thumb.jpg',
+              mimeType: thumbInfo.thumbMimeType,
+              timestamp: effectiveDate,
+            });
+            const uploadedThumb = await adapter.uploadThumbnail(thumbPacket);
+            thumbId = uploadedThumb?.id || null;
+            if (thumbInfo.thumbBlob) {
+              thumbUrl = URL.createObjectURL(thumbInfo.thumbBlob);
+            }
+          } catch {
+            // Если миниатюру не удалось сохранить, фото всё равно остаётся в индексе и галерее
+          }
+        }
+
+        if (state.dek !== activeDek) {
+          if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+          return;
+        }
+
+        const fullUrl = URL.createObjectURL(fullBlob);
+        const item = {
           id: f.id,
           storageName: f.name,
+          thumbId,
           encryptedSize: rawCpv1Bytes.byteLength,
-          createdAt: metadata.timestamp || f.createdAt || new Date().toISOString(),
+          createdAt: effectiveDate,
           metadata,
           sha256,
-          objectUrl: dataUrl,
-          rawCpv1Bytes,
-          decryptedBytes: imageBytes,
-          headerHex: bytesToHex(rawCpv1Bytes.slice(0, 5)),
-        });
-      } catch (decErr) {
-        // Если файл зашифрован старым ключом от предыдущей сессии — удаляем его, чтобы не засорять хранилище
-        logEvent(`Удаление старого контейнера ${f.name} от предыдущей сессии ключей: ${decErr.message}`, 'warn');
-        await adapter.deleteFile(f.id).catch(() => {});
+          thumbUrl: thumbUrl || fullUrl,
+          fullUrl,
+        };
+
+        state.itemCache.set(item.id, item);
+        state.items = Array.from(state.itemCache.values()).sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        migratedCount++;
+        renderCurrentView();
+
+        if (migratedCount % 5 === 0) {
+          await persistGalleryIndex();
+        }
+      } catch {
+        // Безопасно пропускаем повреждённый файл, никогда не удаляем данные пользователя
+      }
+    }
+  };
+
+  const workers = [];
+  const poolSize = Math.min(DOWNLOAD_CONCURRENCY, legacyFiles.length);
+  for (let w = 0; w < poolSize; w++) {
+    workers.push(worker());
+  }
+  await Promise.all(workers);
+
+  if (migratedCount > 0 && state.dek === activeDek) {
+    await persistGalleryIndex();
+  }
+}
+
+async function refreshGallery() {
+  if (!state.dek) return;
+  const adapter = getAdapter();
+  const activeDek = state.dek;
+
+  state.isLoadingGallery = true;
+  if (state.items.length === 0) {
+    renderSkeletons(8);
+  }
+
+  try {
+    // 1. Загружаем ТОЛЬКО список ID файлов и компактный зашифрованный индекс gallery-index.cpv1 (БЕЗ скачивания оригиналов!)
+    const [remoteFiles, rawIndexBytes] = await Promise.all([
+      adapter.listFiles(),
+      typeof adapter.loadGalleryIndex === 'function' ? adapter.loadGalleryIndex().catch(() => null) : Promise.resolve(null),
+    ]);
+
+    if (state.dek !== activeDek) return;
+
+    const remoteMap = new Map(remoteFiles.map((f) => [f.id, f]));
+    let indexedEntries = {};
+    if (rawIndexBytes) {
+      try {
+        const unpackedIndex = await unpackGalleryIndex(rawIndexBytes, activeDek);
+        indexedEntries = unpackedIndex.entries || {};
+      } catch {
+        indexedEntries = {};
       }
     }
 
-    decryptedItems.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    appState.galleryItems = decryptedItems;
-    renderGalleryGrid();
+    // Очищаем кэш от файлов, удалённых с другого устройства
+    for (const [cachedId, cachedItem] of state.itemCache.entries()) {
+      if (!remoteMap.has(cachedId)) {
+        if (cachedItem.thumbUrl) URL.revokeObjectURL(cachedItem.thumbUrl);
+        if (cachedItem.fullUrl && cachedItem.fullUrl !== cachedItem.thumbUrl) {
+          URL.revokeObjectURL(cachedItem.fullUrl);
+        }
+        state.itemCache.delete(cachedId);
+      }
+    }
+
+    // 2. Мгновенно наполняем галерею и таймлайн из зашифрованного индекса (0 скачанных полноразмерных фото!)
+    let indexHasStaleEntries = false;
+    for (const [entryId, entry] of Object.entries(indexedEntries)) {
+      if (!remoteMap.has(entryId)) {
+        indexHasStaleEntries = true;
+        continue;
+      }
+      const remoteInfo = remoteMap.get(entryId);
+      const existing = state.itemCache.get(entryId);
+      const meta = {
+        ...(entry.metadata || {}),
+        name: entry.metadata?.name || remoteInfo.name.replace(/\.(cpv1|enc)$/, ''),
+        timestamp: entry.metadata?.timestamp || remoteInfo.createdAt || new Date().toISOString(),
+      };
+      state.itemCache.set(entryId, {
+        id: entryId,
+        storageName: entry.storageName || remoteInfo.name,
+        thumbId: entry.thumbId || existing?.thumbId || null,
+        encryptedSize: Number(entry.encryptedSize || remoteInfo.size || 0),
+        createdAt: meta.timestamp,
+        metadata: meta,
+        sha256: meta.sha256 || existing?.sha256 || null,
+        thumbUrl: existing?.thumbUrl || '',
+        fullUrl: existing?.fullUrl || '',
+      });
+    }
+
+    state.items = Array.from(state.itemCache.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    // Сразу рисуем таймлайн и сетку — IntersectionObserver подгрузит миниатюры ТОЛЬКО видимых снимков!
+    state.isLoadingGallery = false;
+    renderCurrentView();
+
+    if (indexHasStaleEntries) {
+      persistGalleryIndex();
+    }
+
+    // 3. Одноразовая миграция для уже загруженных ранее (legacy) фото, которых ещё нет в gallery-index.cpv1
+    const legacyFiles = remoteFiles.filter((f) => !indexedEntries[f.id] && !state.itemCache.has(f.id));
+    if (legacyFiles.length > 0) {
+      await migrateLegacyPhotos(legacyFiles);
+    }
   } catch (err) {
-    logEvent(`Ошибка чтения папки ${appState.vaultFolderName}: ${err.message}`, 'error');
+    if (state.mode === 'gdrive' && isDrivePermissionError(err)) {
+      await handleDrivePermissionMissing();
+      return;
+    }
+    showUploadPill(`Ошибка синхронизации: ${err.message}`, 100, 4000);
+    state.isLoadingGallery = false;
+    renderCurrentView();
+  } finally {
+    state.isLoadingGallery = false;
   }
 }
 
-function setActiveNavTab(tabName) {
-  if (tabName === 'keyvault') {
-    document.getElementById('securityModal')?.classList.remove('hidden');
-    return;
+// ============================================================================
+// РЕНДЕРИНГ: СЕТКА ФОТО, АЛЬБОМЫ, СКЕЛЕТОНЫ И ПУСТОЕ СОСТОЯНИЕ
+// ============================================================================
+
+function renderSkeletons(count = 8) {
+  const container = document.getElementById('galleryContainer');
+  if (!container) return;
+  container.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'photo-grid';
+  for (let i = 0; i < count; i++) {
+    const sk = document.createElement('div');
+    sk.className = 'skeleton-tile';
+    grid.appendChild(sk);
   }
+  container.appendChild(grid);
+}
 
-  appState.activeTab = tabName;
-  document.getElementById('navTabPhotos')?.classList.toggle('active', tabName === 'photos');
-  document.getElementById('navTabFavorites')?.classList.toggle('active', tabName === 'favorites');
-  document.getElementById('navTabVaultInspector')?.classList.toggle('active', tabName === 'inspector');
+function getAlbumsList() {
+  const map = new Map();
+  for (const item of state.items) {
+    const albumName = (item.metadata.album || '').trim() || 'Загруженные фото';
+    if (!map.has(albumName)) {
+      map.set(albumName, { name: albumName, items: [], coverItem: item });
+    }
+    map.get(albumName).items.push(item);
+  }
+  return Array.from(map.values()).sort((a, b) => b.items.length - a.items.length);
+}
 
-  const photosView = document.getElementById('photosViewContainer');
-  const inspectorView = document.getElementById('inspectorViewContainer');
-  const viewTitle = document.getElementById('currentViewTitle');
+function updateCountsAndStorage() {
+  const total = state.items.length;
+  const favCount = state.items.filter((i) => state.favorites.has(i.sha256 || i.id)).length;
+  const albumsCount = getAlbumsList().length;
 
-  if (tabName === 'inspector') {
-    photosView?.classList.add('hidden');
-    inspectorView?.classList.remove('hidden');
-    if (viewTitle) viewTitle.textContent = 'Папка Google Диска';
+  const elP = document.getElementById('countPhotos');
+  const elF = document.getElementById('countFavorites');
+  const elA = document.getElementById('countAlbums');
+  if (elP) elP.textContent = String(total);
+  if (elF) elF.textContent = String(favCount);
+  if (elA) elA.textContent = String(albumsCount);
+
+  const storageText = document.getElementById('storageText');
+  const storageFill = document.getElementById('storageFill');
+
+  const galleryBytes = state.items.reduce((sum, i) => sum + (i.encryptedSize || 0), 0);
+  if (state.mode === 'gdrive' && state.quota && state.quota.usage >= 0) {
+    const pct =
+      state.quota.limit > 0
+        ? Math.min(100, Math.max(2, Math.round((state.quota.usage / state.quota.limit) * 100)))
+        : 10;
+    if (storageText) {
+      storageText.textContent = `Занято ${formatBytes(state.quota.usage)} на Google Диск`;
+    }
+    if (storageFill) storageFill.style.width = `${pct}%`;
   } else {
-    photosView?.classList.remove('hidden');
-    inspectorView?.classList.add('hidden');
-    if (viewTitle) {
-      viewTitle.textContent = tabName === 'favorites' ? 'Избранное' : 'Фотографии';
+    const pct = Math.min(100, Math.max(total > 0 ? 5 : 2, Math.round((galleryBytes / (100 * 1024 * 1024)) * 100)));
+    if (storageText) {
+      storageText.textContent = `${pluralPhotos(total)} • ${formatBytes(galleryBytes)}`;
+    }
+    if (storageFill) storageFill.style.width = `${pct}%`;
+  }
+}
+
+function setActiveTab(tab, albumName = null) {
+  state.tab = tab;
+  state.selectedAlbum = albumName;
+  state.selectedPeriod = null;
+
+  // Подсветка в десктопном сайдбаре и мобильной нижней панели
+  document.getElementById('navPhotos')?.classList.toggle('active', tab === 'photos');
+  document.getElementById('navFavorites')?.classList.toggle('active', tab === 'favorites');
+  document.getElementById('navAlbums')?.classList.toggle('active', tab === 'albums');
+
+  document.getElementById('mobNavPhotos')?.classList.toggle('active', tab === 'photos');
+  document.getElementById('mobNavFavorites')?.classList.toggle('active', tab === 'favorites');
+  document.getElementById('mobNavAlbums')?.classList.toggle('active', tab === 'albums');
+
+  const heading = document.getElementById('viewHeading');
+  const backBtn = document.getElementById('btnAlbumBack');
+  if (tab === 'albums' && albumName) {
+    if (heading) heading.textContent = albumName;
+    backBtn?.classList.remove('hidden');
+  } else {
+    backBtn?.classList.add('hidden');
+    if (heading) {
+      heading.textContent =
+        tab === 'favorites' ? 'Избранное' : tab === 'albums' ? 'Альбомы' : 'Все фото';
     }
   }
 
-  renderGalleryGrid();
+  renderCurrentView();
 }
 
-function updateSidebarCountsAndStorage() {
-  const totalCount = appState.galleryItems.length;
-  const favCount = appState.galleryItems.filter((item) => appState.favorites.has(item.sha256 || item.id)).length;
-  const totalEncryptedBytes = appState.galleryItems.reduce((acc, item) => acc + (item.encryptedSize || 0), 0);
+function renderCurrentView() {
+  updateCountsAndStorage();
 
-  const galleryCountEl = document.getElementById('galleryCount');
-  const favCountEl = document.getElementById('favoritesCount');
-  const inspectorCountEl = document.getElementById('inspectorCount');
+  const galleryEl = document.getElementById('galleryContainer');
+  const albumsEl = document.getElementById('albumsContainer');
+  if (!galleryEl || !albumsEl) return;
 
-  if (galleryCountEl) galleryCountEl.textContent = String(totalCount);
-  if (favCountEl) favCountEl.textContent = String(favCount);
-  if (inspectorCountEl) inspectorCountEl.textContent = String(totalCount + (appState.vaultMeta ? 1 : 0));
-
-  const usageTextEl = document.getElementById('storageUsageText');
-  if (usageTextEl) {
-    usageTextEl.textContent = `Использовано ${formatBytes(totalEncryptedBytes)} из 15 ГБ (${totalCount} фото)`;
+  // Вкладка «Альбомы» (если не выбран конкретный альбом)
+  if (state.tab === 'albums' && !state.selectedAlbum) {
+    document.getElementById('timelineBar')?.classList.add('hidden');
+    galleryEl.classList.add('hidden');
+    albumsEl.classList.remove('hidden');
+    renderAlbumsGrid(albumsEl);
+    return;
   }
 
-  const fillEl = document.getElementById('storageProgressFill');
-  if (fillEl) {
-    const pct = Math.min(100, Math.max(totalCount > 0 ? 8 : 2, Math.round((totalEncryptedBytes / (10 * 1024 * 1024)) * 100)));
-    fillEl.style.width = `${pct}%`;
+  albumsEl.classList.add('hidden');
+  galleryEl.classList.remove('hidden');
+  renderPhotosGrid(galleryEl);
+}
+
+const MONTH_NAMES_RU = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
+
+function matchesSelectedPeriod(item, period) {
+  if (!period) return true;
+  const d = new Date(item.createdAt);
+  if (Number.isNaN(d.getTime())) return false;
+  if (period.type === 'year') return d.getFullYear() === period.year;
+  if (period.type === 'month') return d.getFullYear() === period.year && d.getMonth() === period.month;
+  if (period.type === 'day') {
+    return d.getFullYear() === period.year && d.getMonth() === period.month && d.getDate() === period.day;
+  }
+  return true;
+}
+
+function renderTimelineBar(baseItems) {
+  const bar = document.getElementById('timelineBar');
+  if (!bar) return;
+
+  if (!baseItems || baseItems.length === 0) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    state.selectedPeriod = null;
+    return;
+  }
+
+  // Если выбранный ранее период стал пустым (например, после удаления фото) — сбрасываем фильтр
+  if (state.selectedPeriod && !baseItems.some((item) => matchesSelectedPeriod(item, state.selectedPeriod))) {
+    state.selectedPeriod = null;
+  }
+
+  const yearCounts = new Map();
+  const monthCounts = new Map(); // "YYYY-MM" -> { year, month, count }
+  const dayCounts = new Map(); // "YYYY-MM-DD" -> { year, month, day, count, dateObj }
+
+  for (const item of baseItems) {
+    const d = new Date(item.createdAt);
+    if (Number.isNaN(d.getTime())) continue;
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const day = d.getDate();
+
+    yearCounts.set(y, (yearCounts.get(y) || 0) + 1);
+
+    const mKey = `${y}-${String(m).padStart(2, '0')}`;
+    if (!monthCounts.has(mKey)) monthCounts.set(mKey, { year: y, month: m, count: 0 });
+    monthCounts.get(mKey).count++;
+
+    const dKey = `${mKey}-${String(day).padStart(2, '0')}`;
+    if (!dayCounts.has(dKey)) dayCounts.set(dKey, { year: y, month: m, day, count: 0, dateObj: d });
+    dayCounts.get(dKey).count++;
+  }
+
+  const years = Array.from(yearCounts.keys()).sort((a, b) => b - a);
+  const months = Array.from(monthCounts.values()).sort((a, b) => b.year - a.year || b.month - a.month);
+  const days = Array.from(dayCounts.values()).sort(
+    (a, b) => b.year - a.year || b.month - a.month || b.day - a.day
+  );
+
+  bar.classList.remove('hidden');
+  bar.innerHTML = '';
+
+  const addChip = (label, isActive, onClick) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `timeline-chip ${isActive ? 'active' : ''}`;
+    btn.textContent = label;
+    btn.addEventListener('click', onClick);
+    bar.appendChild(btn);
+  };
+
+  // Режим 1: Фотографии за несколько лет
+  if (years.length > 1) {
+    const activeYear =
+      state.selectedPeriod && (state.selectedPeriod.type === 'year' || state.selectedPeriod.type === 'month')
+        ? state.selectedPeriod.year
+        : null;
+    const monthsInActiveYear = activeYear !== null ? months.filter((m) => m.year === activeYear) : [];
+
+    // Если пользователь выбрал конкретный год и в нём > 1 месяца — показываем месяцы этого года + кнопку «← Все годы»
+    if (activeYear !== null && monthsInActiveYear.length > 1) {
+      addChip('← Все годы', false, () => {
+        state.selectedPeriod = null;
+        renderCurrentView();
+      });
+      addChip(`${activeYear} (${yearCounts.get(activeYear)})`, state.selectedPeriod?.type === 'year', () => {
+        state.selectedPeriod = { type: 'year', year: activeYear };
+        renderCurrentView();
+      });
+      for (const mo of monthsInActiveYear) {
+        const isActive =
+          state.selectedPeriod?.type === 'month' &&
+          state.selectedPeriod.year === mo.year &&
+          state.selectedPeriod.month === mo.month;
+        addChip(`${MONTH_NAMES_RU[mo.month]} (${mo.count})`, isActive, () => {
+          state.selectedPeriod = { type: 'month', year: mo.year, month: mo.month };
+          renderCurrentView();
+        });
+      }
+      return;
+    }
+
+    addChip(`Все (${baseItems.length})`, state.selectedPeriod === null, () => {
+      state.selectedPeriod = null;
+      renderCurrentView();
+    });
+    for (const yr of years) {
+      const isActive = state.selectedPeriod?.type === 'year' && state.selectedPeriod.year === yr;
+      addChip(`${yr} (${yearCounts.get(yr)})`, isActive, () => {
+        state.selectedPeriod = { type: 'year', year: yr };
+        renderCurrentView();
+      });
+    }
+    return;
+  }
+
+  // Режим 2: Один год, несколько месяцев
+  if (months.length > 1) {
+    addChip(`Все (${baseItems.length})`, state.selectedPeriod === null, () => {
+      state.selectedPeriod = null;
+      renderCurrentView();
+    });
+    for (const mo of months) {
+      const isActive =
+        state.selectedPeriod?.type === 'month' &&
+        state.selectedPeriod.year === mo.year &&
+        state.selectedPeriod.month === mo.month;
+      addChip(`${MONTH_NAMES_RU[mo.month]} ${mo.year} (${mo.count})`, isActive, () => {
+        state.selectedPeriod = { type: 'month', year: mo.year, month: mo.month };
+        renderCurrentView();
+      });
+    }
+    return;
+  }
+
+  // Режим 3: Один месяц, несколько дней
+  if (days.length > 1) {
+    addChip(`Все (${baseItems.length})`, state.selectedPeriod === null, () => {
+      state.selectedPeriod = null;
+      renderCurrentView();
+    });
+    for (const dy of days) {
+      const isActive =
+        state.selectedPeriod?.type === 'day' &&
+        state.selectedPeriod.year === dy.year &&
+        state.selectedPeriod.month === dy.month &&
+        state.selectedPeriod.day === dy.day;
+      const shortDay = dy.dateObj.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+      addChip(`${shortDay} (${dy.count})`, isActive, () => {
+        state.selectedPeriod = { type: 'day', year: dy.year, month: dy.month, day: dy.day };
+        renderCurrentView();
+      });
+    }
+    return;
+  }
+
+  // Режим 4: Все фото за один день — оставляем аккуратный чип периода, чтобы таймлайн не исчезал
+  if (months.length === 1) {
+    const only = months[0];
+    addChip(`${MONTH_NAMES_RU[only.month]} ${only.year} • ${pluralPhotos(baseItems.length)}`, true, () => {
+      state.selectedPeriod = null;
+      renderCurrentView();
+    });
   }
 }
 
-function renderGalleryGrid() {
-  updateSidebarCountsAndStorage();
+function renderAlbumsGrid(container) {
+  if (thumbObserver) thumbObserver.disconnect();
+  container.innerHTML = '';
+  const albums = getAlbumsList();
 
-  const q = appState.searchQuery.trim().toLowerCase();
-  const items = appState.galleryItems.filter((item) => {
-    if (appState.activeTab === 'favorites') {
-      const key = item.sha256 || item.id;
-      if (!appState.favorites.has(key)) return false;
+  if (albums.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">${ICONS.folder}</div>
+        <h3>Альбомов пока нет</h3>
+        <p>Загрузите папку с фотографиями — она автоматически появится здесь как отдельный альбом.</p>
+        <div class="empty-actions">
+          <button id="btnEmptyAlbumsFolder" class="btn btn-primary" type="button">Загрузить папку</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('btnEmptyAlbumsFolder')?.addEventListener('click', () => {
+      document.getElementById('folderFileInput')?.click();
+    });
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'albums-grid';
+
+  for (const album of albums) {
+    const card = document.createElement('div');
+    card.className = 'album-card';
+    card.addEventListener('click', () => setActiveTab('albums', album.name));
+
+    const cover = document.createElement('div');
+    cover.className = 'album-cover';
+    const img = document.createElement('img');
+    img.alt = album.name;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    cover.appendChild(img);
+    if (album.coverItem) {
+      observeThumbElement(cover, album.coverItem);
+    }
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'album-name';
+    nameEl.textContent = album.name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'album-meta';
+    metaEl.textContent = pluralPhotos(album.items.length);
+
+    card.append(cover, nameEl, metaEl);
+    grid.appendChild(card);
+  }
+
+  container.appendChild(grid);
+}
+
+function renderPhotosGrid(container) {
+  if (state.isLoadingGallery && state.items.length === 0) {
+    renderSkeletons(8);
+    return;
+  }
+
+  const q = state.searchQuery.trim().toLowerCase();
+  const baseFiltered = state.items.filter((item) => {
+    if (state.tab === 'favorites') {
+      if (!state.favorites.has(item.sha256 || item.id)) return false;
+    }
+    if (state.tab === 'albums' && state.selectedAlbum) {
+      const alb = (item.metadata.album || '').trim() || 'Загруженные фото';
+      if (alb !== state.selectedAlbum) return false;
     }
     if (!q) return true;
-    const nameMatch = (item.metadata.name || '').toLowerCase().includes(q);
-    const shaMatch = (item.sha256 || '').toLowerCase().includes(q);
-    const dateMatch = formatRussianDateGroup(item.createdAt).toLowerCase().includes(q);
-    return nameMatch || shaMatch || dateMatch;
+    const byName = (item.metadata.name || '').toLowerCase().includes(q);
+    const byAlbum = (item.metadata.album || '').toLowerCase().includes(q);
+    const byCamera = (item.metadata.camera || '').toLowerCase().includes(q);
+    const byDate = formatDateGroup(item.createdAt).toLowerCase().includes(q);
+    const byYear = String(new Date(item.createdAt).getFullYear() || '').includes(q);
+    return byName || byAlbum || byCamera || byDate || byYear;
   });
 
-  appState.filteredItems = items;
+  renderTimelineBar(baseFiltered);
 
-  // Изолированный вызов рендера таблицы папки Google Диска
-  try {
-    renderDriveFolderTable(items);
-  } catch (tableErr) {
-    logEvent(`Ошибка отрисовки таблицы Google Диска: ${tableErr.message}`, 'error');
-  }
+  const filtered =
+    state.selectedPeriod === null
+      ? baseFiltered
+      : baseFiltered.filter((item) => matchesSelectedPeriod(item, state.selectedPeriod));
 
-  const grid = document.getElementById('galleryGrid');
-  if (!grid) return;
-  grid.innerHTML = '';
+  state.filteredItems = filtered;
+  if (thumbObserver) thumbObserver.disconnect();
+  container.innerHTML = '';
 
-  if (items.length === 0) {
+  if (filtered.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'gp-empty-state';
+    empty.className = 'empty-state';
 
-    if (appState.searchQuery.trim()) {
+    if (q) {
       empty.innerHTML = `
-        <div class="gp-empty-illustration">${SVG_ICONS.searchEmpty}</div>
-        <h3 style="margin: 0 0 8px; font-weight: 400; font-size: 20px;">Ничего не найдено</h3>
-        <p style="color: var(--text-secondary); font-size: 14px; margin: 0 0 20px;">
-          По запросу «${appState.searchQuery}» совпадений нет.
-        </p>
-      `;
-      const resetBtn = document.createElement('button');
-      resetBtn.className = 'g-btn g-btn-outlined';
-      resetBtn.textContent = 'Сбросить поиск';
-      resetBtn.addEventListener('click', () => {
-        appState.searchQuery = '';
-        const input = document.getElementById('searchPhotosInput');
-        if (input) input.value = '';
-        document.getElementById('btnClearSearch')?.classList.add('hidden');
-        renderGalleryGrid();
-      });
-      empty.appendChild(resetBtn);
-    } else if (appState.activeTab === 'favorites') {
-      empty.innerHTML = `
-        <div class="gp-empty-illustration">${SVG_ICONS.starOutline}</div>
-        <h3 style="margin: 0 0 8px; font-weight: 400; font-size: 20px;">В избранном пока нет фото</h3>
-        <p style="color: var(--text-secondary); font-size: 14px; margin: 0;">
-          Отмечайте фотографии звездочкой, чтобы быстро находить их здесь.
-        </p>
-      `;
-    } else {
-      empty.innerHTML = `
-        <div class="gp-empty-illustration">${SVG_ICONS.photoPlaceholder}</div>
-        <h3 style="margin: 0 0 8px; font-weight: 400; font-size: 20px;">В папке CryptoPhotos_Vault пока нет фото</h3>
-        <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin: 0 0 24px;">
-          Загрузите фотографии с компьютера или добавьте демо-коллекцию. Все изображения шифруются в браузере (AES-256-GCM) перед сохранением на Google Диск.
-        </p>
-        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
-          <button id="btnEmptyUpload" class="g-btn g-btn-primary" type="button">Загрузить фотографии</button>
-          <button id="btnEmptyDemo" class="g-btn g-btn-tonal" type="button">Добавить демо-фотографии (4 шт.)</button>
+        <div class="empty-icon">${ICONS.search}</div>
+        <h3>Ничего не найдено</h3>
+        <p>По запросу «${escapeHtml(state.searchQuery)}» фотографий не найдено.</p>
+        <div class="empty-actions">
+          <button id="btnEmptyResetSearch" class="btn btn-outlined" type="button">Сбросить поиск</button>
         </div>
       `;
+      container.appendChild(empty);
+      document.getElementById('btnEmptyResetSearch')?.addEventListener('click', clearSearch);
+      return;
     }
 
-    grid.appendChild(empty);
-    document.getElementById('btnEmptyUpload')?.addEventListener('click', () => {
+    if (state.tab === 'favorites') {
+      empty.innerHTML = `
+        <div class="empty-icon">${ICONS.starOutline}</div>
+        <h3>В избранном пока пусто</h3>
+        <p>Нажимайте на звёздочку на любимых снимках, чтобы быстро находить их здесь.</p>
+      `;
+      container.appendChild(empty);
+      return;
+    }
+
+    empty.innerHTML = `
+      <div class="empty-icon">${ICONS.photo}</div>
+      <h3>Здесь появятся ваши фотографии</h3>
+      <p>Загрузите снимки с телефона, компьютера или сразу целую папку — они автоматически сохранятся под защитой вашего пароля.</p>
+      <div class="empty-actions">
+        <button id="btnEmptyUploadPhotos" class="btn btn-primary" type="button">Выбрать фотографии</button>
+        <button id="btnEmptyUploadFolder" class="btn btn-outlined" type="button">Загрузить папку</button>
+        ${
+          state.mode === 'sandbox'
+            ? '<button id="btnEmptyAddSamples" class="btn btn-text" type="button">Добавить примеры фото</button>'
+            : ''
+        }
+      </div>
+    `;
+    container.appendChild(empty);
+
+    document.getElementById('btnEmptyUploadPhotos')?.addEventListener('click', () => {
       document.getElementById('photoFileInput')?.click();
     });
-    document.getElementById('btnEmptyDemo')?.addEventListener('click', () => {
-      handleGenerateDemoCollection();
+    document.getElementById('btnEmptyUploadFolder')?.addEventListener('click', () => {
+      document.getElementById('folderFileInput')?.click();
     });
+    document.getElementById('btnEmptyAddSamples')?.addEventListener('click', generateSamplePhotos);
     return;
   }
 
-  // Группировка по датам
+  // Группировка по датам съёмки
   const groups = new Map();
-  for (const item of items) {
-    const label = formatRussianDateGroup(item.createdAt);
+  for (const item of filtered) {
+    const label = formatDateGroup(item.createdAt);
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(item);
   }
 
+  const frag = document.createDocumentFragment();
   for (const [dateLabel, groupItems] of groups.entries()) {
-    const groupEl = document.createElement('section');
-    groupEl.className = 'date-group';
+    const section = document.createElement('section');
+    section.className = 'date-section';
 
-    const headerEl = document.createElement('div');
-    headerEl.className = 'date-group-header';
-    headerEl.innerHTML = `
-      <span>${dateLabel}</span>
-      <span class="date-group-sub">Google Диск › Мой диск › ${appState.vaultFolderName}</span>
-    `;
+    const labelEl = document.createElement('div');
+    labelEl.className = 'date-label';
+    labelEl.innerHTML = `<span>${escapeHtml(dateLabel)}</span><span class="date-count">${pluralPhotos(groupItems.length)}</span>`;
 
     const gridEl = document.createElement('div');
-    gridEl.className = 'google-photos-grid';
+    gridEl.className = 'photo-grid';
 
     for (const item of groupItems) {
-      const idx = items.indexOf(item);
+      const idx = filtered.indexOf(item);
       const favKey = item.sha256 || item.id;
-      const isFav = appState.favorites.has(favKey);
+      const isFav = state.favorites.has(favKey);
 
       const tile = document.createElement('div');
-      tile.className = `gp-tile ${isFav ? 'is-fav' : ''}`;
-      tile.addEventListener('click', () => openPhotoModalByIndex(idx));
+      tile.className = `photo-tile ${isFav ? 'is-fav' : ''}`;
+      tile.addEventListener('click', () => openLightbox(idx));
 
       const img = document.createElement('img');
-      img.src = item.objectUrl;
-      img.alt = item.metadata.name;
+      img.alt = item.metadata.name || 'Фотография';
+      img.decoding = 'async';
 
       const overlay = document.createElement('div');
-      overlay.className = 'gp-tile-overlay';
+      overlay.className = 'tile-overlay';
 
       const topRow = document.createElement('div');
-      topRow.className = 'gp-tile-top';
+      topRow.className = 'tile-row';
 
       const favBtn = document.createElement('button');
       favBtn.type = 'button';
-      favBtn.className = `gp-overlay-btn ${isFav ? 'fav-active' : ''}`;
+      favBtn.className = `tile-action-btn ${isFav ? 'fav-active' : ''}`;
       favBtn.title = isFav ? 'Убрать из избранного' : 'В избранное';
-      favBtn.innerHTML = isFav ? SVG_ICONS.starFilled : SVG_ICONS.starOutline;
+      favBtn.innerHTML = isFav ? ICONS.starFilled : ICONS.starOutline;
       favBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         toggleFavorite(favKey);
       });
 
-      const lockPill = document.createElement('span');
-      lockPill.className = 'gp-lock-pill';
-      lockPill.innerHTML = `${SVG_ICONS.lockSmall} <span>CPV1</span>`;
-
-      topRow.append(favBtn, lockPill);
+      topRow.appendChild(favBtn);
 
       const bottomRow = document.createElement('div');
-      bottomRow.className = 'gp-tile-bottom';
-
-      const sizeSpan = document.createElement('span');
-      sizeSpan.style.fontSize = '11px';
-      sizeSpan.style.color = '#FFFFFF';
-      sizeSpan.style.fontWeight = '500';
-      sizeSpan.textContent = `${item.metadata.name} (${formatBytes(item.metadata.size)})`;
+      bottomRow.className = 'tile-row';
+      bottomRow.style.justifyContent = 'flex-end';
 
       const dlBtn = document.createElement('button');
       dlBtn.type = 'button';
-      dlBtn.className = 'gp-overlay-btn';
-      dlBtn.title = 'Скачать расшифрованный оригинал';
-      dlBtn.innerHTML = SVG_ICONS.download;
+      dlBtn.className = 'tile-action-btn';
+      dlBtn.title = 'Скачать фотографию';
+      dlBtn.innerHTML = ICONS.download;
       dlBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        downloadDecryptedItem(item);
+        downloadOriginalPhoto(item);
       });
 
-      bottomRow.append(sizeSpan, dlBtn);
+      bottomRow.appendChild(dlBtn);
       overlay.append(topRow, bottomRow);
       tile.append(img, overlay);
+      observeThumbElement(tile, item);
       gridEl.appendChild(tile);
     }
 
-    groupEl.append(headerEl, gridEl);
-    grid.appendChild(groupEl);
+    section.append(labelEl, gridEl);
+    frag.appendChild(section);
   }
+
+  container.appendChild(frag);
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function clearSearch() {
+  state.searchQuery = '';
+  const desktopInput = document.getElementById('searchInput');
+  const mobInput = document.getElementById('mobileSearchInput');
+  if (desktopInput) desktopInput.value = '';
+  if (mobInput) mobInput.value = '';
+  document.getElementById('btnClearSearch')?.classList.add('hidden');
+  renderCurrentView();
+}
+
+// Генератор примеров фото (доступен только в локальном оффлайн-демо на ноутбуке)
+async function generateSamplePhotos() {
+  const scenes = [
+    { name: 'Закат_в_горах.jpg', sky: ['#1E293B', '#9A3412', '#F97316', '#FDE047'], ridge: ['#431407', '#1E293B', '#0F172A'] },
+    { name: 'Северное_сияние.jpg', sky: ['#020617', '#064E3B', '#0D9488', '#6EE7B7'], ridge: ['#064E3B', '#0F172A', '#020617'] },
+    { name: 'Утро_у_озера.jpg', sky: ['#0C4A6E', '#0284C7', '#38BDF8', '#E0F2FE'], ridge: ['#334155', '#1E293B', '#0F172A'] },
+    { name: 'Вечерний_горизонт.jpg', sky: ['#311042', '#701A75', '#DB2777', '#FBBF24'], ridge: ['#3B0764', '#1E1B4B', '#090D16'] },
+  ];
+
+  const files = [];
+  for (let i = 0; i < scenes.length; i++) {
+    const s = scenes[i];
+    const c = document.createElement('canvas');
+    c.width = 960;
+    c.height = 640;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, c.height);
+    g.addColorStop(0, s.sky[0]);
+    g.addColorStop(0.42, s.sky[1]);
+    g.addColorStop(0.75, s.sky[2]);
+    g.addColorStop(1, s.sky[3]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    const layers = [
+      { base: c.height * 0.56, amp: 80, freq: 0.0055, seed: 1.3 + i, color: s.ridge[0] },
+      { base: c.height * 0.69, amp: 58, freq: 0.0082, seed: 2.8 + i, color: s.ridge[1] },
+      { base: c.height * 0.82, amp: 35, freq: 0.0112, seed: 4.5 + i, color: s.ridge[2] },
+    ];
+    for (const l of layers) {
+      ctx.fillStyle = l.color;
+      ctx.beginPath();
+      ctx.moveTo(0, c.height);
+      for (let x = 0; x <= c.width; x += 12) {
+        const y = l.base - Math.sin(x * l.freq + l.seed) * l.amp - Math.cos(x * l.freq * 2.1 - l.seed) * (l.amp * 0.4);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(c.width, c.height);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+    const ts = i < 3 ? Date.now() - i * 60000 : Date.now() - 86400000;
+    const f = new File([blob], s.name, { type: 'image/jpeg', lastModified: ts });
+    f._relativePath = `Путешествия/${s.name}`;
+    files.push(f);
+  }
+  await uploadSelectedFiles(files);
 }
 
 // ============================================================================
-// ВКЛАДКА «ПАПКА GOOGLE ДИСКА» И МОДАЛЬНОЕ ОКНО БИНАРНОГО HEX-ДАМПА
+// ПОЛНОЭКРАННЫЙ ПРОСМОТРЩИК (СВАЙПЫ, ЗУМ, СКАЧИВАНИЕ, СВЕДЕНИЯ, УДАЛЕНИЕ)
 // ============================================================================
 
-function renderDriveFolderTable(items) {
-  const tbody = document.getElementById('inspectorTableBody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
+async function downloadOriginalPhoto(item) {
+  if (!item) return;
+  try {
+    let url = item.fullUrl;
+    if (!url) {
+      showUploadPill('Загрузка оригинала…', 40);
+      url = await ensureFullImageLoaded(item);
+      showUploadPill('Оригинал готов', 100, 1400);
+    }
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = item.metadata.name || 'photo.jpg';
+    a.click();
+  } catch (err) {
+    showUploadPill(`Не удалось скачать оригинал: ${err.message}`, 100, 3200);
+  }
+}
 
-  const totalEncryptedBytes = items.reduce((acc, item) => acc + (item.encryptedSize || 0), 0);
+function renderLightboxInfo(item) {
+  const infoList = document.getElementById('lbInfoList');
+  if (!infoList || !item) return;
 
-  // Строка 1: Сама папка CryptoPhotos_Vault на Google Диске
-  const trFolder = document.createElement('tr');
-  trFolder.innerHTML = `
-    <td>
-      <div class="gdrive-file-cell">
-        ${SVG_ICONS.folderIcon}
-        <span>CryptoPhotos_Vault</span>
-      </div>
-    </td>
-    <td>${appState.currentUser.email}</td>
-    <td><code>application/vnd.google-apps.folder</code></td>
-    <td>${formatBytes(totalEncryptedBytes)} (${items.length} объектов)</td>
-    <td><code>ID: ${appState.vaultFolderId || 'sandbox-folder-cryptophotos-vault'}</code></td>
-    <td><span class="status-pill-ok">Папка активна</span></td>
-    <td></td>
+  const resStr =
+    item.metadata.width && item.metadata.height
+      ? `${item.metadata.width} × ${item.metadata.height}`
+      : 'Оригинал';
+  const albumStr = item.metadata.album || 'Загруженные фото';
+  const storageStr =
+    state.mode === 'gdrive' ? 'Google Диск / CryptoPhotos_Vault' : 'Локальное хранилище';
+
+  const cameraRow = item.metadata.camera
+    ? `<li><strong>Камера</strong>${escapeHtml(item.metadata.camera)}</li>`
+    : '';
+
+  const src = item.metadata.dateSource || '';
+  const dateLabelTitle =
+    src === 'file_modified' || src === 'upload_time' ? 'Дата файла' : 'Дата съёмки';
+  const dateSourceHintMap = {
+    exif_original: 'из камеры (EXIF)',
+    exif_digitized: 'из камеры (EXIF)',
+    exif_modify: 'из метаданных (EXIF)',
+    exif_gps: 'из GPS-данных (EXIF)',
+    xmp: 'из метаданных (XMP)',
+    png_time: 'из метаданных файла',
+    filename: 'из названия файла',
+    file_modified: 'EXIF отсутствует в файле',
+    upload_time: 'дата загрузки (EXIF отсутствует)',
+  };
+  const dateHint = dateSourceHintMap[src]
+    ? ` <span style="color: var(--text-muted); font-size: 12px;">• ${dateSourceHintMap[src]}</span>`
+    : '';
+
+  infoList.innerHTML = `
+    <li><strong>Имя файла</strong>${escapeHtml(item.metadata.name)}</li>
+    <li><strong>Альбом</strong>${escapeHtml(albumStr)}</li>
+    <li><strong>${dateLabelTitle}</strong>${escapeHtml(formatFullDate(item.createdAt))}${dateHint}</li>
+    ${cameraRow}
+    <li><strong>Разрешение</strong>${escapeHtml(resStr)}</li>
+    <li><strong>Размер</strong>${escapeHtml(formatBytes(item.metadata.size))}</li>
+    <li><strong>Хранилище</strong>${escapeHtml(storageStr)}</li>
+    <li><strong>Защита</strong><span style="color: var(--success); font-weight: 500;">Сквозное шифрование активно</span></li>
   `;
-  tbody.appendChild(trFolder);
-
-  // Строка 2: Системный файл ключей vault-meta.json
-  if (appState.vaultMeta) {
-    const metaJsonStr = JSON.stringify(appState.vaultMeta, null, 2);
-    const metaJsonBytes = new TextEncoder().encode(metaJsonStr);
-    const saltStr = appState.vaultMeta.kdf?.saltBase64 || appState.vaultMeta.kdf?.saltHex || 'PBKDF2-Salt';
-
-    const trMeta = document.createElement('tr');
-    trMeta.innerHTML = `
-      <td>
-        <div class="gdrive-file-cell">
-          ${SVG_ICONS.keyFile}
-          <span>vault-meta.json</span>
-        </div>
-      </td>
-      <td>${appState.currentUser.email}</td>
-      <td><code>Key Wrapping (PBKDF2 + AES-256-GCM)</code></td>
-      <td>${formatBytes(metaJsonBytes.byteLength)}</td>
-      <td><code>Salt: ${String(saltStr).slice(0, 16)}…</code></td>
-      <td><span class="status-pill-ok">DEK обернут</span></td>
-      <td style="white-space: nowrap;"></td>
-    `;
-    const actionCell = trMeta.querySelector('td:last-child');
-    const inspectBtn = document.createElement('button');
-    inspectBtn.className = 'g-btn g-btn-outlined g-btn-sm';
-    inspectBtn.textContent = 'HEX / JSON';
-    inspectBtn.addEventListener('click', () => {
-      openHexDumpModal('vault-meta.json (Файл метаданных ключей в папке CryptoPhotos_Vault)', metaJsonStr);
-    });
-    actionCell?.appendChild(inspectBtn);
-    tbody.appendChild(trMeta);
-  }
-
-  // Строки 3..N: Зашифрованные бинарные файлы .cpv1
-  items.forEach((item, idx) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>
-        <div class="gdrive-file-cell">
-          ${SVG_ICONS.binaryFile}
-          <span>${item.storageName}</span>
-        </div>
-      </td>
-      <td>${appState.currentUser.email}</td>
-      <td><code>CPV1\\x01 (5 B) / 0x${item.headerHex}</code></td>
-      <td>${formatBytes(item.encryptedSize)} / ${formatBytes(item.metadata.size)}</td>
-      <td><code title="${item.sha256}">${item.sha256.slice(0, 18)}…</code></td>
-      <td><span class="status-pill-ok">AES-256-GCM OK</span></td>
-      <td style="white-space: nowrap;"></td>
-    `;
-
-    tr.querySelector('.gdrive-file-cell')?.addEventListener('click', () => {
-      openHexDumpModal(
-        `${item.storageName} (${formatBytes(item.encryptedSize)})`,
-        formatHexDump64(item.rawCpv1Bytes)
-      );
-    });
-
-    const actionsCell = tr.querySelector('td:last-child');
-
-    const hexBtn = document.createElement('button');
-    hexBtn.className = 'g-btn g-btn-outlined g-btn-sm';
-    hexBtn.style.marginRight = '4px';
-    hexBtn.textContent = 'HEX-дамп';
-    hexBtn.addEventListener('click', () => {
-      openHexDumpModal(
-        `${item.storageName} (${formatBytes(item.encryptedSize)})`,
-        formatHexDump64(item.rawCpv1Bytes)
-      );
-    });
-
-    const dlCpv1Btn = document.createElement('button');
-    dlCpv1Btn.className = 'g-btn g-btn-outlined g-btn-sm';
-    dlCpv1Btn.style.marginRight = '4px';
-    dlCpv1Btn.textContent = 'Скачать .cpv1';
-    dlCpv1Btn.addEventListener('click', () => downloadRawCpv1Item(item));
-
-    const dlPhotoBtn = document.createElement('button');
-    dlPhotoBtn.className = 'g-btn g-btn-tonal g-btn-sm';
-    dlPhotoBtn.style.marginRight = '4px';
-    dlPhotoBtn.textContent = 'Скачать фото';
-    dlPhotoBtn.addEventListener('click', () => downloadDecryptedItem(item));
-
-    const delBtn = document.createElement('button');
-    delBtn.className = 'g-btn g-btn-danger g-btn-sm';
-    delBtn.textContent = 'Удалить';
-    delBtn.addEventListener('click', () => handleDeletePhoto(item.id, item.metadata.name));
-
-    actionsCell?.append(hexBtn, dlCpv1Btn, dlPhotoBtn, delBtn);
-    tbody.appendChild(tr);
-  });
 }
 
-function openHexDumpModal(title, dumpText) {
-  const modal = document.getElementById('hexDumpModal');
-  const titleEl = document.getElementById('hexModalTitle');
-  const subEl = document.getElementById('hexModalSubtitle');
-  const contentEl = document.getElementById('hexDumpContent');
-
-  if (titleEl) titleEl.textContent = title;
-  if (subEl) subEl.textContent = `Google Диск (${appState.currentUser.email}) › Мой диск › ${appState.vaultFolderName}`;
-  if (contentEl) contentEl.textContent = dumpText;
-  modal?.classList.remove('hidden');
-}
-
-// ============================================================================
-// ПОЛНОЭКРАННЫЙ ЧЕРНЫЙ ПРОСМОТРЩИК (LIGHTBOX + СВЕДЕНИЯ)
-// ============================================================================
-
-function downloadDecryptedItem(item) {
-  if (!item) return;
-  const a = document.createElement('a');
-  a.href = item.objectUrl;
-  a.download = item.metadata.name || 'photo.jpg';
-  a.click();
-}
-
-function downloadRawCpv1Item(item) {
-  if (!item) return;
-  const blob = new Blob([item.rawCpv1Bytes], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = item.storageName || `${item.metadata.name}.cpv1`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function openPhotoModalByIndex(index) {
-  if (index < 0 || index >= appState.filteredItems.length) return;
-  appState.currentModalIndex = index;
-  const item = appState.filteredItems[index];
+function openLightbox(index) {
+  if (index < 0 || index >= state.filteredItems.length) return;
+  state.modalIndex = index;
+  state.modalZoomed = false;
+  const loadSeq = ++state.lightboxLoadSeq;
+  const item = state.filteredItems[index];
 
   const modal = document.getElementById('photoModal');
-  const modalImg = document.getElementById('modalImg');
-  const modalTitle = document.getElementById('modalTitle');
-  const modalSubtitle = document.getElementById('modalSubtitle');
-  const metaList = document.getElementById('modalMetaList');
+  const img = document.getElementById('lbImg');
+  const loadingPill = document.getElementById('lbLoadingPill');
+  const titleEl = document.getElementById('lbTitle');
+  const dateEl = document.getElementById('lbDate');
 
-  if (modalImg) modalImg.src = item.objectUrl;
-  if (modalTitle) modalTitle.textContent = item.metadata.name;
-  if (modalSubtitle) {
-    modalSubtitle.textContent = `Google Диск / ${appState.vaultFolderName} / ${item.storageName} • AES-256-GCM Verified`;
+  const initialUrl = item.fullUrl || item.thumbUrl || '';
+  if (img) {
+    img.src = initialUrl;
+    img.style.transform = 'translate(0px, 0px) scale(1)';
   }
-
-  if (metaList) {
-    metaList.innerHTML = `
-      <li><strong>Имя оригинала</strong>${item.metadata.name}</li>
-      <li><strong>Расположение в облаке</strong>Google Диск › Мой диск › ${appState.vaultFolderName} › <code>${item.storageName}</code></li>
-      <li><strong>Владелец аккаунта</strong>${appState.currentUser.email}</li>
-      <li><strong>Размер оригинала / контейнера .cpv1</strong>${formatBytes(item.metadata.size)} (${item.metadata.size} Б) / ${formatBytes(item.encryptedSize)} (${item.encryptedSize} Б)</li>
-      <li><strong>Заголовок AAD</strong><code>0x${item.headerHex}</code> ("CPV1\\x01", 5 байт)</li>
-      <li><strong>Контрольная сумма SHA-256</strong><code>${item.sha256}</code></li>
-      <li><strong>Дата загрузки</strong>${new Date(item.createdAt).toLocaleString('ru-RU')}</li>
-    `;
-  }
-
-  updateLightboxFavoriteButton();
-
-  const dlPlainBtn = document.getElementById('btnDownloadDecrypted');
-  if (dlPlainBtn) dlPlainBtn.onclick = () => downloadDecryptedItem(item);
-
-  const dlEncBtn = document.getElementById('btnDownloadCpv1');
-  if (dlEncBtn) dlEncBtn.onclick = () => downloadRawCpv1Item(item);
-
-  const delBtn = document.getElementById('btnLightboxDelete');
-  if (delBtn) {
-    delBtn.onclick = async () => {
-      await handleDeletePhoto(item.id, item.metadata.name);
-      if (appState.filteredItems.length === 0) {
-        closePhotoModal();
-      } else {
-        const nextIdx = Math.min(index, appState.filteredItems.length - 1);
-        openPhotoModalByIndex(nextIdx);
-      }
-    };
-  }
-
+  if (titleEl) titleEl.textContent = item.metadata.name || 'Фотография';
+  if (dateEl) dateEl.textContent = formatFullDate(item.createdAt);
+  renderLightboxInfo(item);
+  updateLightboxFavIcon();
   modal?.classList.remove('hidden');
+
+  // Полноразмерный оригинал скачиваем и расшифровываем ТОЛЬКО при открытии снимка (по требованию)
+  if (!item.fullUrl) {
+    loadingPill?.classList.remove('hidden');
+    ensureFullImageLoaded(item)
+      .then((fullUrl) => {
+        if (state.lightboxLoadSeq !== loadSeq || state.modalIndex !== index) return;
+        loadingPill?.classList.add('hidden');
+        if (fullUrl && img) {
+          img.src = fullUrl;
+        }
+        if (dateEl) dateEl.textContent = formatFullDate(item.createdAt);
+        renderLightboxInfo(item);
+      })
+      .catch((err) => {
+        if (state.lightboxLoadSeq !== loadSeq) return;
+        loadingPill?.classList.add('hidden');
+        showUploadPill(`Не удалось загрузить оригинал: ${err.message}`, 100, 3200);
+      });
+  } else {
+    loadingPill?.classList.add('hidden');
+  }
 }
 
-function updateLightboxFavoriteButton() {
-  const btn = document.getElementById('btnLightboxFav');
-  if (!btn || appState.currentModalIndex < 0) return;
-  const item = appState.filteredItems[appState.currentModalIndex];
+function updateLightboxFavIcon() {
+  const btn = document.getElementById('btnLbFav');
+  if (!btn || state.modalIndex < 0) return;
+  const item = state.filteredItems[state.modalIndex];
   if (!item) return;
-  const key = item.sha256 || item.id;
-  const isFav = appState.favorites.has(key);
-  btn.innerHTML = isFav ? SVG_ICONS.starFilled : SVG_ICONS.starOutline;
+  const isFav = state.favorites.has(item.sha256 || item.id);
+  btn.innerHTML = isFav ? ICONS.starFilled : ICONS.starOutline;
   btn.style.color = isFav ? '#FBBC04' : '#FFFFFF';
 }
 
 function navigateLightbox(delta) {
-  if (appState.filteredItems.length === 0) return;
-  const nextIndex =
-    (appState.currentModalIndex + delta + appState.filteredItems.length) %
-    appState.filteredItems.length;
-  openPhotoModalByIndex(nextIndex);
+  if (state.filteredItems.length <= 1) return;
+  const next = (state.modalIndex + delta + state.filteredItems.length) % state.filteredItems.length;
+  openLightbox(next);
 }
 
-function closePhotoModal() {
+function closeLightbox() {
+  state.lightboxLoadSeq++;
   document.getElementById('photoModal')?.classList.add('hidden');
-  appState.currentModalIndex = -1;
+  document.getElementById('lbInfoDrawer')?.classList.add('hidden');
+  document.getElementById('lbLoadingPill')?.classList.add('hidden');
+  state.modalIndex = -1;
+  state.modalZoomed = false;
 }
 
-async function handleDeletePhoto(id, name) {
+function requestDeleteCurrentPhoto() {
+  if (state.modalIndex < 0) return;
+  const item = state.filteredItems[state.modalIndex];
+  if (!item) return;
+  state.pendingDeleteItem = item;
+  const textEl = document.getElementById('confirmDeleteText');
+  if (textEl) {
+    textEl.textContent =
+      state.mode === 'gdrive'
+        ? `Фотография «${item.metadata.name}» будет удалена с вашего Google Диска.`
+        : `Фотография «${item.metadata.name}» будет удалена из галереи.`;
+  }
+  document.getElementById('confirmDeleteModal')?.classList.remove('hidden');
+}
+
+async function executeConfirmedDelete() {
+  const item = state.pendingDeleteItem;
+  if (!item) return;
+  state.pendingDeleteItem = null;
+  document.getElementById('confirmDeleteModal')?.classList.add('hidden');
+
+  const curIdx = state.modalIndex;
   try {
-    await getActiveAdapter().deleteFile(id);
-    logEvent(`Удален контейнер ${name} (ID: ${id}) из папки ${appState.vaultFolderName}`);
-    await refreshGallery();
+    const adapter = getAdapter();
+    await adapter.deleteFile(item.id);
+    if (item.thumbId) {
+      await adapter.deleteFile(item.thumbId).catch(() => {});
+    }
+    if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+    if (item.fullUrl && item.fullUrl !== item.thumbUrl) URL.revokeObjectURL(item.fullUrl);
+    state.itemCache.delete(item.id);
+    state.items = state.items.filter((x) => x.id !== item.id);
+    renderCurrentView();
+    await persistGalleryIndex();
+
+    if (state.filteredItems.length === 0) {
+      closeLightbox();
+    } else {
+      openLightbox(Math.min(curIdx, state.filteredItems.length - 1));
+    }
+    showUploadPill('Фотография удалена', 100, 2400);
   } catch (err) {
-    logEvent(`Ошибка удаления ${id}: ${err.message}`, 'error');
+    showUploadPill(`Не удалось удалить: ${err.message}`, 100, 3500);
+  }
+}
+
+// Сенсорные жесты на телефоне (свайп влево/вправо, свайп вниз для закрытия, двойной тап для зума)
+function initLightboxTouchGestures() {
+  const stage = document.getElementById('lbStage');
+  const img = document.getElementById('lbImg');
+  if (!stage || !img) return;
+
+  let startX = 0;
+  let startY = 0;
+  let dx = 0;
+  let dy = 0;
+  let tracking = false;
+  let lastTapAt = 0;
+
+  stage.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      const now = Date.now();
+      if (now - lastTapAt < 280) {
+        state.modalZoomed = !state.modalZoomed;
+        img.style.transform = state.modalZoomed ? 'scale(2)' : 'scale(1)';
+        lastTapAt = 0;
+        return;
+      }
+      lastTapAt = now;
+      if (state.modalZoomed) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      dx = 0;
+      dy = 0;
+      tracking = true;
+      img.style.transition = 'none';
+    },
+    { passive: true }
+  );
+
+  stage.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!tracking || state.modalZoomed || e.touches.length !== 1) return;
+      dx = e.touches[0].clientX - startX;
+      dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        img.style.transform = `translateX(${dx}px)`;
+      } else if (dy > 0) {
+        const scale = Math.max(0.75, 1 - dy / 600);
+        img.style.transform = `translateY(${dy}px) scale(${scale})`;
+      }
+    },
+    { passive: true }
+  );
+
+  stage.addEventListener('touchend', () => {
+    if (!tracking) return;
+    tracking = false;
+    img.style.transition = 'transform 0.2s cubic-bezier(0.2, 0, 0, 1)';
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy)) {
+      navigateLightbox(dx < 0 ? 1 : -1);
+    } else if (dy > 95 && dy > Math.abs(dx)) {
+      closeLightbox();
+    } else {
+      img.style.transform = 'translate(0px, 0px) scale(1)';
+    }
+  });
+}
+
+// ============================================================================
+// НАСТРОЙКИ: РЕЗЕРВНЫЙ КЛЮЧ, СМЕНА ПАРОЛЯ, БЛОКИРОВКА И ВЫХОД
+// ============================================================================
+
+function openRecoveryOnboardingModal(secret) {
+  if (!secret) return;
+  const modal = document.getElementById('recoveryOnboardingModal');
+  const codeEl = document.getElementById('onboardRecoveryCode');
+  const fb = document.getElementById('onboardRecoveryFeedback');
+  if (codeEl) codeEl.value = secret;
+  if (fb) {
+    fb.textContent = '';
+    fb.classList.add('hidden');
+  }
+  modal?.classList.remove('hidden');
+}
+
+function closeRecoveryOnboardingModal() {
+  const modal = document.getElementById('recoveryOnboardingModal');
+  const codeEl = document.getElementById('onboardRecoveryCode');
+  if (codeEl) codeEl.value = '';
+  modal?.classList.add('hidden');
+}
+
+function clearRamSecrets() {
+  resetThumbObserver();
+  closeRecoveryOnboardingModal();
+  for (const item of state.itemCache.values()) {
+    if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+    if (item.fullUrl && item.fullUrl !== item.thumbUrl) URL.revokeObjectURL(item.fullUrl);
+  }
+  state.itemCache.clear();
+  state.items = [];
+  state.filteredItems = [];
+  state.dek = null;
+  closeLightbox();
+}
+
+function handleLockGallery() {
+  clearRamSecrets();
+  document.getElementById('settingsModal')?.classList.add('hidden');
+  document.getElementById('vaultErrorRetryState')?.classList.add('hidden');
+  document.getElementById('vaultFormState')?.classList.remove('hidden');
+  configureVaultFormUI('exists');
+  showScreen('vault');
+}
+
+async function handleLogout() {
+  clearRamSecrets();
+  state.vaultMeta = null;
+  state.vaultExists = false;
+  state.vaultCheckState = 'unknown';
+  state.recoverySecret = '';
+  state.googleAccessToken = '';
+  state.tokenExpiresAt = 0;
+  state.quota = null;
+  gdriveAdapter.resetFolderCache();
+
+  try {
+    if (!state.csrfToken) await fetchCsrfToken();
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'CPV1-Client',
+        ...(state.csrfToken ? { 'X-CSRF-Token': state.csrfToken } : {}),
+      },
+      body: JSON.stringify({ state: state.csrfToken }),
+    });
+  } catch {
+    // ignore
+  }
+
+  document.getElementById('settingsModal')?.classList.add('hidden');
+  showDrivePermissionRecovery(false);
+  showScreen('auth');
+}
+
+async function handleChangePassword() {
+  const msgEl = document.getElementById('changePassMsg');
+  const p1 = (document.getElementById('newPasswordInput')?.value || '').trim();
+  const p2 = (document.getElementById('newPasswordConfirm')?.value || '').trim();
+  const btn = document.getElementById('btnChangePassword');
+
+  const setMsg = (text, isError) => {
+    if (!msgEl) return;
+    msgEl.textContent = text;
+    msgEl.className = `alert-box ${isError ? 'alert-error' : 'alert-success'}`;
+  };
+
+  if (p1.length < 6) {
+    setMsg('Новый пароль должен содержать не менее 6 символов.', true);
+    return;
+  }
+  if (p1 !== p2) {
+    setMsg('Пароли не совпадают.', true);
+    return;
+  }
+  if (!state.dek) return;
+
+  if (btn) btn.disabled = true;
+  try {
+    const { vaultMeta } = await rewrapVaultKeyBundle(state.dek, p1, 300000);
+    await getAdapter().saveVaultMeta(vaultMeta, { overwriteExisting: true });
+    state.vaultMeta = vaultMeta;
+    state.recoverySecret = await exportMasterRecoveryKey(state.dek);
+    document.getElementById('newPasswordInput').value = '';
+    document.getElementById('newPasswordConfirm').value = '';
+    setMsg('Пароль успешно обновлён. Ваш резервный ключ по-прежнему действителен.', false);
+  } catch (err) {
+    setMsg(`Не удалось обновить пароль: ${err.message}`, true);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1447,200 +2718,322 @@ async function handleDeletePhoto(id, name) {
 // ============================================================================
 
 window.addEventListener('DOMContentLoaded', () => {
-  initTheme();
-  loadFavoritesFromStorage();
-  initBackendConfig();
+  // Экран 1 — Вход
+  document.getElementById('btnSignInGoogle')?.addEventListener('click', () => handleSignInGoogle(false));
+  document.getElementById('btnReconsentGoogle')?.addEventListener('click', () => handleSignInGoogle(true));
+  document.getElementById('btnStartLocalDemo')?.addEventListener('click', handleStartLocalDemo);
 
-  // --- ЭКРАН 1: Локальный вход Google Accounts (Account Chooser + OAuth Consent) ---
-  document.getElementById('btnChooseAccountRamiz')?.addEventListener('click', () => {
-    selectGoogleAccount('Рамиз Байдалин', 'ramizech654@gmail.com');
+  // Экран 2 — Пароль и защита при сетевых ошибках
+  document.getElementById('vaultForm')?.addEventListener('submit', handleVaultFormSubmit);
+  document.getElementById('btnSwitchAccount')?.addEventListener('click', handleLogout);
+  document.getElementById('btnRetryVaultCheck')?.addEventListener('click', prepareVaultScreen);
+  document.getElementById('btnRetrySwitchAccount')?.addEventListener('click', handleLogout);
+  document.getElementById('btnToggleRecovery')?.addEventListener('click', () => {
+    document.getElementById('recoveryRestoreBox')?.classList.toggle('hidden');
   });
-  document.getElementById('btnChooseAccountVlad')?.addEventListener('click', () => {
-    selectGoogleAccount('Владислав Зверев', 'vladzverev2006@gmail.com');
-  });
-  document.getElementById('btnToggleCustomAccount')?.addEventListener('click', () => {
-    document.getElementById('customAccountForm')?.classList.toggle('hidden');
-  });
-  document.getElementById('btnSubmitCustomEmail')?.addEventListener('click', () => {
-    const email = document.getElementById('customEmailInput')?.value.trim() || 'user@gmail.com';
-    selectGoogleAccount(email.split('@')[0], email);
-  });
+  document.getElementById('btnExecuteRestore')?.addEventListener('click', handleExecuteRestore);
 
-  document.getElementById('consentAccountChip')?.addEventListener('click', resetAuthToStep1);
-  document.getElementById('btnConsentCancel')?.addEventListener('click', resetAuthToStep1);
-  document.getElementById('btnConsentContinue')?.addEventListener('click', handleConsentContinue);
+  // Сброс альбома (если пользователь забыл старый пароль)
+  document.getElementById('btnResetVaultPrompt')?.addEventListener('click', () => {
+    document.getElementById('confirmResetModal')?.classList.remove('hidden');
+  });
+  document.getElementById('btnCancelResetVault')?.addEventListener('click', () => {
+    document.getElementById('confirmResetModal')?.classList.add('hidden');
+  });
+  document.getElementById('btnConfirmResetVault')?.addEventListener('click', handleConfirmResetVault);
 
-  document.getElementById('btnToggleOAuthConfig')?.addEventListener('click', () => {
-    document.getElementById('oauthAdvancedBox')?.classList.toggle('hidden');
-  });
-  document.getElementById('btnConnectGdrive')?.addEventListener('click', handleConsentContinue);
-  document.getElementById('btnSignInGoogle')?.addEventListener('click', () => {
-    selectGoogleAccount('Рамиз Байдалин', 'ramizech654@gmail.com');
-  });
-  document.getElementById('btnStartSandbox')?.addEventListener('click', handleConsentContinue);
+  // Автоочистка криптоключей из оперативной памяти при закрытии вкладки
+  window.addEventListener('pagehide', clearRamSecrets);
 
-  // --- ЭКРАН 2: Мастер-пароль и восстановление ---
-  document.getElementById('btnOpenVaultMain')?.addEventListener('click', handleSmartOpenVault);
-  document.getElementById('btnCreateVault')?.addEventListener('click', handleCreateVault);
-  document.getElementById('btnUnlockVault')?.addEventListener('click', () => handleUnlockVault(false));
-  document.getElementById('btnShowRestoreOnVaultScreen')?.addEventListener('click', () => {
-    document.getElementById('vaultRestoreDrawer')?.classList.toggle('hidden');
-  });
-  document.getElementById('btnExecuteRestore')?.addEventListener('click', handleExecuteCleanRestore);
-  document.getElementById('btnBackToAuth')?.addEventListener('click', () => {
-    resetAuthToStep1();
-    showScreen('auth');
-  });
-  document.getElementById('vaultUserChip')?.addEventListener('click', () => {
-    resetAuthToStep1();
-    showScreen('auth');
+  // Показать/скрыть пароль и индикатор надежности
+  document.getElementById('btnTogglePassEye')?.addEventListener('click', () => {
+    const inp = document.getElementById('vaultPassword');
+    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
   });
 
-  document.getElementById('vaultPassword')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleSmartOpenVault();
+  document.getElementById('vaultPassword')?.addEventListener('input', (e) => {
+    if (state.vaultExists) return;
+    const { pct, color, text } = evaluatePasswordStrength(e.target.value);
+    const fill = document.getElementById('strengthFill');
+    const lbl = document.getElementById('strengthLabel');
+    if (fill) {
+      fill.style.width = `${pct}%`;
+      fill.style.backgroundColor = color;
     }
+    if (lbl) lbl.textContent = text;
   });
 
-  // --- ЭКРАН 3: Верхняя панель, сайдбар, поиск, загрузка ---
+  // Экран 3 — Навигация и верхняя панель
   document.getElementById('btnThemeToggle')?.addEventListener('click', toggleTheme);
-  document.getElementById('btnLockVault')?.addEventListener('click', handleLockVault);
-  document.getElementById('btnTopUpload')?.addEventListener('click', () => {
+  document.getElementById('btnRefresh')?.addEventListener('click', () => refreshGallery());
+  document.getElementById('btnAlbumBack')?.addEventListener('click', () => setActiveTab('albums', null));
+
+  // Десктопный сайдбар
+  document.getElementById('navPhotos')?.addEventListener('click', () => setActiveTab('photos'));
+  document.getElementById('navFavorites')?.addEventListener('click', () => setActiveTab('favorites'));
+  document.getElementById('navAlbums')?.addEventListener('click', () => setActiveTab('albums'));
+  document.getElementById('navSettings')?.addEventListener('click', () => {
+    document.getElementById('settingsModal')?.classList.remove('hidden');
+  });
+  document.getElementById('btnTopAvatar')?.addEventListener('click', () => {
+    document.getElementById('settingsModal')?.classList.remove('hidden');
+  });
+
+  // Мобильная нижняя навигация
+  document.getElementById('mobNavPhotos')?.addEventListener('click', () => setActiveTab('photos'));
+  document.getElementById('mobNavFavorites')?.addEventListener('click', () => setActiveTab('favorites'));
+  document.getElementById('mobNavAlbums')?.addEventListener('click', () => setActiveTab('albums'));
+  document.getElementById('mobNavSettings')?.addEventListener('click', () => {
+    document.getElementById('settingsModal')?.classList.remove('hidden');
+  });
+
+  // Меню «Загрузить» на ПК
+  const uploadDropdown = document.getElementById('uploadDropdown');
+  document.getElementById('btnUploadMenu')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    uploadDropdown?.classList.toggle('hidden');
+  });
+  document.addEventListener('click', () => uploadDropdown?.classList.add('hidden'));
+
+  document.getElementById('btnPickPhotos')?.addEventListener('click', () => {
+    uploadDropdown?.classList.add('hidden');
     document.getElementById('photoFileInput')?.click();
   });
-  document.getElementById('topFolderPill')?.addEventListener('click', () => {
-    setActiveNavTab('inspector');
+  document.getElementById('btnPickFolder')?.addEventListener('click', () => {
+    uploadDropdown?.classList.add('hidden');
+    document.getElementById('folderFileInput')?.click();
   });
 
-  const searchInput = document.getElementById('searchPhotosInput');
-  const clearSearchBtn = document.getElementById('btnClearSearch');
-  searchInput?.addEventListener('input', (e) => {
-    appState.searchQuery = e.target.value || '';
-    clearSearchBtn?.classList.toggle('hidden', !appState.searchQuery);
-    renderGalleryGrid();
+  // Мобильная FAB-кнопка и шторка загрузки
+  const mobSheet = document.getElementById('mobileUploadSheet');
+  document.getElementById('mobileFabUpload')?.addEventListener('click', () => {
+    mobSheet?.classList.remove('hidden');
   });
-  clearSearchBtn?.addEventListener('click', () => {
-    appState.searchQuery = '';
-    if (searchInput) searchInput.value = '';
-    clearSearchBtn.classList.add('hidden');
-    renderGalleryGrid();
+  mobSheet?.addEventListener('click', (e) => {
+    if (e.target === mobSheet) mobSheet.classList.add('hidden');
   });
-
-  // Вкладки левого меню
-  document.getElementById('navTabPhotos')?.addEventListener('click', () => setActiveNavTab('photos'));
-  document.getElementById('navTabFavorites')?.addEventListener('click', () => setActiveNavTab('favorites'));
-  document.getElementById('navTabVaultInspector')?.addEventListener('click', () => setActiveNavTab('inspector'));
-  document.getElementById('navTabKeyVault')?.addEventListener('click', () => setActiveNavTab('keyvault'));
-
-  document.getElementById('btnGenerateDemoCollection')?.addEventListener('click', handleGenerateDemoCollection);
-  document.getElementById('btnGenerateDemoPhoto')?.addEventListener('click', handleGenerateDemoPhoto);
-  document.getElementById('btnRefreshGallery')?.addEventListener('click', () => refreshGallery());
-
-  // --- Модальные окна (Сейф ключей и HEX-дамп) ---
-  document.getElementById('btnOpenSecurityModal')?.addEventListener('click', () => {
-    document.getElementById('securityModal')?.classList.remove('hidden');
+  document.getElementById('btnMobPickPhotos')?.addEventListener('click', () => {
+    mobSheet?.classList.add('hidden');
+    document.getElementById('photoFileInput')?.click();
   });
-  document.getElementById('btnCloseSecurityModal')?.addEventListener('click', () => {
-    document.getElementById('securityModal')?.classList.add('hidden');
+  document.getElementById('btnMobPickOriginals')?.addEventListener('click', () => {
+    mobSheet?.classList.add('hidden');
+    document.getElementById('rawFileInput')?.click();
   });
-  document.getElementById('btnCloseHexModal')?.addEventListener('click', () => {
-    document.getElementById('hexDumpModal')?.classList.add('hidden');
+  document.getElementById('btnMobPickFolder')?.addEventListener('click', () => {
+    mobSheet?.classList.add('hidden');
+    document.getElementById('folderFileInput')?.click();
   });
 
-  document.getElementById('btnExportRecovery')?.addEventListener('click', handleExportRecovery);
-  document.getElementById('btnWipeMemory')?.addEventListener('click', handleWipeBrowserMemory);
-  document.getElementById('btnTestPlaintextReject')?.addEventListener('click', handleTestPlaintextRejection);
-
-  document.getElementById('btnCopyRecovery')?.addEventListener('click', () => {
-    const box = document.getElementById('recoverySecretBox');
-    if (box && box.value) {
-      navigator.clipboard?.writeText(box.value);
-      logEvent('Recovery Secret скопирован в буфер обмена.', 'success');
-    }
+  // Выбор файлов и папок
+  const photoInput = document.getElementById('photoFileInput');
+  const rawInput = document.getElementById('rawFileInput');
+  const folderInput = document.getElementById('folderFileInput');
+  photoInput?.addEventListener('change', async (e) => {
+    await uploadSelectedFiles(e.target.files);
+    photoInput.value = '';
+  });
+  rawInput?.addEventListener('change', async (e) => {
+    await uploadSelectedFiles(e.target.files);
+    rawInput.value = '';
+  });
+  folderInput?.addEventListener('change', async (e) => {
+    await uploadSelectedFiles(e.target.files);
+    folderInput.value = '';
   });
 
-  document.getElementById('btnDownloadRecoveryFile')?.addEventListener('click', () => {
-    const box = document.getElementById('recoverySecretBox');
-    if (!box || !box.value) return;
-    const blob = new Blob([box.value], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `cpv1-recovery-${Date.now()}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
-
-  document.getElementById('btnCloseUploadToast')?.addEventListener('click', () => {
-    document.getElementById('uploadToast')?.classList.add('hidden');
-  });
-
-  // --- Загрузка фотографий через input и Drag-and-Drop ---
-  const fileInput = document.getElementById('photoFileInput');
-  fileInput?.addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []);
-    for (const file of files) {
-      await encryptAndUploadFile(file);
-    }
-    fileInput.value = '';
-  });
-
+  // Drag & Drop файлов и целых папок в окно браузера
   const dropOverlay = document.getElementById('windowDropOverlay');
   window.addEventListener('dragover', (e) => {
-    if (appState.screen !== 'gallery' || !appState.dek) return;
+    if (state.screen !== 'gallery' || !state.dek) return;
     e.preventDefault();
     dropOverlay?.classList.remove('hidden');
   });
   window.addEventListener('dragleave', (e) => {
-    if (e.relatedTarget === null) {
-      dropOverlay?.classList.add('hidden');
-    }
+    if (e.relatedTarget === null) dropOverlay?.classList.add('hidden');
   });
   window.addEventListener('drop', async (e) => {
-    if (appState.screen !== 'gallery' || !appState.dek) return;
+    if (state.screen !== 'gallery' || !state.dek) return;
     e.preventDefault();
     dropOverlay?.classList.add('hidden');
-    const files = Array.from(e.dataTransfer?.files || []);
-    for (const file of files) {
-      await encryptAndUploadFile(file);
+    const files = await readDroppedItems(e.dataTransfer);
+    await uploadSelectedFiles(files);
+  });
+
+  // Поиск (ПК и мобильный)
+  const searchInput = document.getElementById('searchInput');
+  const mobSearchInput = document.getElementById('mobileSearchInput');
+  const clearBtn = document.getElementById('btnClearSearch');
+  const handleSearch = (val) => {
+    state.searchQuery = val || '';
+    clearBtn?.classList.toggle('hidden', !state.searchQuery);
+    if (state.tab === 'albums' && !state.selectedAlbum && state.searchQuery) {
+      setActiveTab('photos');
+    } else {
+      renderCurrentView();
+    }
+  };
+  searchInput?.addEventListener('input', (e) => handleSearch(e.target.value));
+  mobSearchInput?.addEventListener('input', (e) => handleSearch(e.target.value));
+  clearBtn?.addEventListener('click', clearSearch);
+
+  document.getElementById('btnMobileSearchToggle')?.addEventListener('click', () => {
+    const bar = document.getElementById('mobileSearchBar');
+    bar?.classList.remove('hidden');
+    mobSearchInput?.focus();
+  });
+  document.getElementById('btnCloseMobileSearch')?.addEventListener('click', () => {
+    document.getElementById('mobileSearchBar')?.classList.add('hidden');
+    clearSearch();
+  });
+
+  // Полноэкранный просмотрщик
+  document.getElementById('btnCloseLightbox')?.addEventListener('click', closeLightbox);
+  document.getElementById('btnLbPrev')?.addEventListener('click', () => navigateLightbox(-1));
+  document.getElementById('btnLbNext')?.addEventListener('click', () => navigateLightbox(1));
+  document.getElementById('btnLbFav')?.addEventListener('click', () => {
+    const item = state.filteredItems[state.modalIndex];
+    if (item) toggleFavorite(item.sha256 || item.id);
+  });
+  document.getElementById('btnLbDownload')?.addEventListener('click', () => {
+    const item = state.filteredItems[state.modalIndex];
+    if (item) downloadOriginalPhoto(item);
+  });
+  document.getElementById('btnLbInfo')?.addEventListener('click', () => {
+    document.getElementById('lbInfoDrawer')?.classList.toggle('hidden');
+  });
+  document.getElementById('btnCloseInfoDrawer')?.addEventListener('click', () => {
+    document.getElementById('lbInfoDrawer')?.classList.add('hidden');
+  });
+  document.getElementById('btnLbDelete')?.addEventListener('click', requestDeleteCurrentPhoto);
+  initLightboxTouchGestures();
+
+  // Подтверждение удаления
+  document.getElementById('btnCancelDelete')?.addEventListener('click', () => {
+    state.pendingDeleteItem = null;
+    document.getElementById('confirmDeleteModal')?.classList.add('hidden');
+  });
+  document.getElementById('btnConfirmDelete')?.addEventListener('click', executeConfirmedDelete);
+
+  // Настройки
+  const settingsModal = document.getElementById('settingsModal');
+  document.getElementById('btnCloseSettings')?.addEventListener('click', () => {
+    settingsModal?.classList.add('hidden');
+  });
+  settingsModal?.addEventListener('click', (e) => {
+    if (e.target === settingsModal) settingsModal.classList.add('hidden');
+  });
+
+  document.getElementById('btnCopyRecovery')?.addEventListener('click', async () => {
+    if (!state.recoverySecret) return;
+    const fb = document.getElementById('recoveryFeedback');
+    try {
+      await navigator.clipboard.writeText(state.recoverySecret);
+      if (fb) {
+        fb.textContent = 'Резервный ключ скопирован в буфер обмена.';
+        fb.classList.remove('hidden');
+      }
+    } catch {
+      if (fb) {
+        fb.textContent = 'Нажмите «Скачать файлом», чтобы сохранить ключ.';
+        fb.classList.remove('hidden');
+      }
     }
   });
 
-  // --- Lightbox и горячие клавиши ---
-  document.getElementById('btnCloseModal')?.addEventListener('click', closePhotoModal);
-  document.getElementById('btnLightboxPrev')?.addEventListener('click', () => navigateLightbox(-1));
-  document.getElementById('btnLightboxNext')?.addEventListener('click', () => navigateLightbox(1));
-  document.getElementById('btnToggleInfoDrawer')?.addEventListener('click', () => {
-    document.getElementById('lightboxInfoDrawer')?.classList.toggle('hidden');
-  });
-  document.getElementById('btnLightboxFav')?.addEventListener('click', () => {
-    if (appState.currentModalIndex < 0) return;
-    const item = appState.filteredItems[appState.currentModalIndex];
-    if (item) toggleFavorite(item.sha256 || item.id);
+  document.getElementById('btnDownloadRecovery')?.addEventListener('click', () => {
+    if (!state.recoverySecret) return;
+    const blob = new Blob([state.recoverySecret + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'photovault-recovery-key.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fb = document.getElementById('recoveryFeedback');
+    if (fb) {
+      fb.textContent = 'Файл photovault-recovery-key.txt сохранён.';
+      fb.classList.remove('hidden');
+    }
   });
 
+  // Модальное окно напоминания о сохранении резервного ключа (после создания нового альбома или пересоздания папки)
+  document.getElementById('btnOnboardCopyRecovery')?.addEventListener('click', async () => {
+    if (!state.recoverySecret) return;
+    const fb = document.getElementById('onboardRecoveryFeedback');
+    const codeEl = document.getElementById('onboardRecoveryCode');
+    try {
+      await navigator.clipboard.writeText(state.recoverySecret);
+      if (fb) {
+        fb.textContent = 'Код скопирован в буфер обмена.';
+        fb.classList.remove('hidden');
+      }
+    } catch {
+      if (codeEl) {
+        codeEl.focus();
+        codeEl.select();
+      }
+      if (fb) {
+        fb.textContent = 'Выделите код выше или нажмите «Скачать (.txt)».';
+        fb.classList.remove('hidden');
+      }
+    }
+  });
+
+  document.getElementById('btnOnboardDownloadRecovery')?.addEventListener('click', () => {
+    if (!state.recoverySecret) return;
+    const blob = new Blob([state.recoverySecret + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'photovault-recovery-key.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fb = document.getElementById('onboardRecoveryFeedback');
+    if (fb) {
+      fb.textContent = 'Файл photovault-recovery-key.txt сохранён.';
+      fb.classList.remove('hidden');
+    }
+  });
+
+  document.getElementById('btnOnboardDone')?.addEventListener('click', closeRecoveryOnboardingModal);
+
+  document.getElementById('btnChangePassword')?.addEventListener('click', handleChangePassword);
+  document.getElementById('btnLockGallery')?.addEventListener('click', handleLockGallery);
+  document.getElementById('btnLogout')?.addEventListener('click', handleLogout);
+
+  document.getElementById('btnCloseUploadPill')?.addEventListener('click', () => {
+    document.getElementById('uploadPill')?.classList.add('hidden');
+  });
+
+  // Клавиатурная навигация в просмотрщике
   window.addEventListener('keydown', (e) => {
-    const hexModal = document.getElementById('hexDumpModal');
-    if (hexModal && !hexModal.classList.contains('hidden') && e.key === 'Escape') {
-      hexModal.classList.add('hidden');
+    const onboardModal = document.getElementById('recoveryOnboardingModal');
+    if (onboardModal && !onboardModal.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeRecoveryOnboardingModal();
+      return;
+    }
+
+    const confirmModal = document.getElementById('confirmDeleteModal');
+    if (confirmModal && !confirmModal.classList.contains('hidden')) {
+      if (e.key === 'Escape') confirmModal.classList.add('hidden');
+      return;
+    }
+
+    if (settingsModal && !settingsModal.classList.contains('hidden')) {
+      if (e.key === 'Escape') settingsModal.classList.add('hidden');
       return;
     }
 
     const modal = document.getElementById('photoModal');
     if (!modal || modal.classList.contains('hidden')) return;
-    if (e.key === 'Escape') {
-      closePhotoModal();
-    } else if (e.key === 'ArrowLeft') {
-      navigateLightbox(-1);
-    } else if (e.key === 'ArrowRight') {
-      navigateLightbox(1);
-    } else if (e.key === 'i' || e.key === 'I' || e.key === 'ш' || e.key === 'Ш') {
-      document.getElementById('lightboxInfoDrawer')?.classList.toggle('hidden');
+    if (e.key === 'Escape') closeLightbox();
+    else if (e.key === 'ArrowLeft') navigateLightbox(-1);
+    else if (e.key === 'ArrowRight') navigateLightbox(1);
+    else if (e.key === 'i' || e.key === 'I' || e.key === 'ш' || e.key === 'Ш') {
+      document.getElementById('lbInfoDrawer')?.classList.toggle('hidden');
     }
   });
 
-  logEvent(
-    `CPV1 Photo Vault инициализирован: AAD="CPV1\\x01", PBKDF2=${PBKDF2_ITERATIONS}, папка="${DEFAULT_VAULT_FOLDER_NAME}".`
-  );
+  initApp();
 });

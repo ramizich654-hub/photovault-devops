@@ -7,13 +7,18 @@ import {
   wrapDek,
   unwrapDek,
   createVaultKeyBundle,
+  rewrapVaultKeyBundle,
   unlockVaultKeyBundle,
   exportRecoverySecret,
   importRecoverySecret,
+  exportMasterRecoveryKey,
+  importMasterRecoveryKey,
   encryptCpv1,
   decryptCpv1,
   packPhotoContainer,
   unpackPhotoContainer,
+  packGalleryIndex,
+  unpackGalleryIndex,
   computeSha256Hex,
 } from '../web/src/crypto/cpv1.js';
 import {
@@ -21,7 +26,8 @@ import {
   GoogleDriveAdapter,
   assertClientSideCpv1Safety,
 } from '../web/src/storage/storage-adapter.js';
-import { server, inspectUploadedBuffer, resetSandboxState } from '../api/server.js';
+import { parseExifMetadata, parseDateFromFilename } from '../web/src/exif.js';
+import { server, inspectUploadedBuffer, resetSandboxState, hasRequiredDriveScope } from '../api/server.js';
 
 // Тестовый буфер, начинающийся с сигнатуры настоящего JPEG (FF D8 FF E0 ... JFIF ... FF D9)
 const SAMPLE_JPEG = new Uint8Array([
@@ -320,4 +326,325 @@ test('7. Полный интеграционный тест с сервером 
   assert.equal(refreshRes.status, 200);
   const refreshData = await refreshRes.json();
   assert.ok(refreshData.accessToken);
+
+  // Проверка выхода из сессии POST /api/auth/logout с CSRF-токеном -> 200 OK
+  const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': oauthUrlData.state,
+    },
+    body: JSON.stringify({ state: oauthUrlData.state }),
+  });
+  assert.equal(logoutRes.status, 200);
+  const logoutData = await logoutRes.json();
+  assert.equal(logoutData.loggedOut, true);
+
+  // Проверка защиты GET /api/auth/google/callback от поддельного state (редирект с auth_error=csrf_failed)
+  const badRedirectRes = await fetch(`${baseUrl}/api/auth/google/callback?code=abc&state=forged_state`, {
+    redirect: 'manual',
+  });
+  assert.equal(badRedirectRes.status, 302);
+  assert.ok((badRedirectRes.headers.get('location') || '').includes('auth_error=csrf_failed'));
+
+  // Проверка гранулярных прав Google OAuth (drive.file) и ссылки повторного запроса разрешений (?reconsent=1)
+  assert.equal(hasRequiredDriveScope('openid email profile'), false);
+  assert.equal(hasRequiredDriveScope('openid email https://www.googleapis.com/auth/drive.file'), true);
+  assert.equal(hasRequiredDriveScope(''), false);
+
+  const reconsentRes = await fetch(`${baseUrl}/api/auth/google/url?reconsent=1`);
+  assert.equal(reconsentRes.status, 200);
+  const reconsentData = await reconsentRes.json();
+  assert.equal(reconsentData.reconsent, true);
+  assert.ok(reconsentData.url.includes('prompt=consent'));
+  assert.ok(!reconsentData.url.includes('select_account'));
+});
+
+test('8. Парсинг реальной даты съёмки (EXIF DateTimeOriginal + модель камеры + имя файла) для таймлайна', () => {
+  // Собираем валидный минимальный JPEG с APP1 EXIF сегментом (Little-Endian "II"):
+  // IFD0: Model (0x0110) = "iPhone 15 Pro\0", ExifIFD (0x8769) -> DateTimeOriginal (0x9003) = "2024:07:15 18:30:45\0"
+  const modelStr = 'iPhone 15 Pro\0';
+  const dateStr = '2024:07:15 18:30:45\0';
+  const tiff = new Uint8Array(128);
+  const tv = new DataView(tiff.buffer);
+  // TIFF header: "II", 0x002A, offset to IFD0 = 8
+  tiff[0] = 0x49; tiff[1] = 0x49;
+  tv.setUint16(2, 0x002a, true);
+  tv.setUint32(4, 8, true);
+  // IFD0 at offset 8: 2 entries
+  tv.setUint16(8, 2, true);
+  // Entry 1 (offset 10): Model 0x0110, ASCII (2), len 14, value at offset 40
+  tv.setUint16(10, 0x0110, true);
+  tv.setUint16(12, 2, true);
+  tv.setUint32(14, modelStr.length, true);
+  tv.setUint32(18, 40, true);
+  // Entry 2 (offset 22): ExifIFDPointer 0x8769, LONG (4), count 1, value = offset 60
+  tv.setUint16(22, 0x8769, true);
+  tv.setUint16(24, 4, true);
+  tv.setUint32(26, 1, true);
+  tv.setUint32(30, 60, true);
+  // Next IFD = 0 (offset 34)
+  tv.setUint32(34, 0, true);
+  // Model string at offset 40
+  for (let i = 0; i < modelStr.length; i++) tiff[40 + i] = modelStr.charCodeAt(i);
+  // Exif SubIFD at offset 60: 1 entry
+  tv.setUint16(60, 1, true);
+  // Entry 1 (offset 62): DateTimeOriginal 0x9003, ASCII (2), len 20, value at offset 80
+  tv.setUint16(62, 0x9003, true);
+  tv.setUint16(64, 2, true);
+  tv.setUint32(66, dateStr.length, true);
+  tv.setUint32(70, 80, true);
+  tv.setUint32(74, 0, true);
+  // Date string at offset 80
+  for (let i = 0; i < dateStr.length; i++) tiff[80 + i] = dateStr.charCodeAt(i);
+
+  // Оборачиваем в JPEG: FF D8 + FF E1 + length + "Exif\0\0" + tiff + FF D9
+  const app1Len = 2 + 6 + tiff.length;
+  const jpeg = new Uint8Array(2 + 2 + app1Len + 2);
+  const jv = new DataView(jpeg.buffer);
+  jpeg[0] = 0xff; jpeg[1] = 0xd8;
+  jpeg[2] = 0xff; jpeg[3] = 0xe1;
+  jv.setUint16(4, app1Len, false);
+  jpeg.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 6);
+  jpeg.set(tiff, 12);
+  jpeg[jpeg.length - 2] = 0xff;
+  jpeg[jpeg.length - 1] = 0xd9;
+
+  const parsed = parseExifMetadata(jpeg);
+  assert.equal(parsed.dateSource, 'exif_original');
+  assert.equal(parsed.camera, 'iPhone 15 Pro');
+  assert.ok(parsed.takenAt);
+  const d = new Date(parsed.takenAt);
+  assert.equal(d.getFullYear(), 2024);
+  assert.equal(d.getMonth(), 6); // Июль (0-indexed)
+  assert.equal(d.getDate(), 15);
+
+  // Проверка парсинга PNG eXIf и tIME
+  const pngSig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const pngChunk = new Uint8Array(pngSig.length + 12 + tiff.length + 12);
+  const pv = new DataView(pngChunk.buffer);
+  pngChunk.set(pngSig, 0);
+  pv.setUint32(8, tiff.length, false);
+  pngChunk.set([0x65, 0x58, 0x49, 0x66], 12); // "eXIf"
+  pngChunk.set(tiff, 16);
+  // IEND
+  const iendPos = 16 + tiff.length + 4;
+  pv.setUint32(iendPos, 0, false);
+  pngChunk.set([0x49, 0x45, 0x4e, 0x44], iendPos + 4);
+  const parsedPng = parseExifMetadata(pngChunk);
+  assert.equal(parsedPng.dateSource, 'exif_original');
+  assert.equal(new Date(parsedPng.takenAt).getFullYear(), 2024);
+
+  // Проверка парсинга WebP EXIF (RIFF....WEBP + EXIF chunk)
+  const webp = new Uint8Array(12 + 8 + tiff.length);
+  const wv = new DataView(webp.buffer);
+  webp.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+  wv.setUint32(4, webp.length - 8, true);
+  webp.set([0x57, 0x45, 0x42, 0x50], 8); // WEBP
+  webp.set([0x45, 0x58, 0x49, 0x46], 12); // EXIF
+  wv.setUint32(16, tiff.length, true);
+  webp.set(tiff, 20);
+  const parsedWebp = parseExifMetadata(webp);
+  assert.equal(parsedWebp.dateSource, 'exif_original');
+  assert.equal(new Date(parsedWebp.takenAt).getFullYear(), 2024);
+
+  // Проверка парсинга JPEG XMP
+  const xmpXml =
+    'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta><rdf:RDF exif:DateTimeOriginal="2023-04-12T10:20:30+05:00"/></x:xmpmeta>';
+  const xmpBytes = new TextEncoder().encode(xmpXml);
+  const xmpJpeg = new Uint8Array(2 + 2 + 2 + xmpBytes.length + 2);
+  const xjv = new DataView(xmpJpeg.buffer);
+  xmpJpeg[0] = 0xff; xmpJpeg[1] = 0xd8;
+  xmpJpeg[2] = 0xff; xmpJpeg[3] = 0xe1;
+  xjv.setUint16(4, 2 + xmpBytes.length, false);
+  xmpJpeg.set(xmpBytes, 6);
+  xmpJpeg[xmpJpeg.length - 2] = 0xff;
+  xmpJpeg[xmpJpeg.length - 1] = 0xd9;
+  const parsedXmp = parseExifMetadata(xmpJpeg);
+  assert.equal(parsedXmp.dateSource, 'xmp');
+  assert.equal(new Date(parsedXmp.takenAt).getUTCFullYear(), 2023);
+  assert.equal(new Date(parsedXmp.takenAt).getUTCMonth(), 3); // Апрель
+
+  // Проверка парсинга даты из всех популярных имен файлов смартфонов и мессенджеров
+  const d1 = new Date(parseDateFromFilename('IMG_20230905_142211.jpg'));
+  assert.equal(d1.getFullYear(), 2023);
+  assert.equal(d1.getMonth(), 8);
+  assert.equal(d1.getDate(), 5);
+
+  const d2 = new Date(parseDateFromFilename('WhatsApp Image 2025-02-19 at 09.15.30.jpeg'));
+  assert.equal(d2.getFullYear(), 2025);
+  assert.equal(d2.getMonth(), 1);
+  assert.equal(d2.getDate(), 19);
+
+  const d3 = new Date(parseDateFromFilename('IMG-20240715-WA0003.jpg'));
+  assert.equal(d3.getFullYear(), 2024);
+  assert.equal(d3.getMonth(), 6);
+  assert.equal(d3.getDate(), 15);
+
+  const d4 = new Date(parseDateFromFilename('PXL_20250310_142211123.MP.jpg'));
+  assert.equal(d4.getFullYear(), 2025);
+  assert.equal(d4.getMonth(), 2);
+  assert.equal(d4.getDate(), 10);
+
+  const d5 = new Date(parseDateFromFilename('Screenshot_2024-08-22-17-45-12-456_com.whatsapp.png'));
+  assert.equal(d5.getFullYear(), 2024);
+  assert.equal(d5.getMonth(), 7);
+  assert.equal(d5.getDate(), 22);
+
+  const d6 = new Date(parseDateFromFilename('Снимок экрана 2025-01-14 134522.png'));
+  assert.equal(d6.getFullYear(), 2025);
+  assert.equal(d6.getMonth(), 0);
+  assert.equal(d6.getDate(), 14);
+
+  const d7 = new Date(parseDateFromFilename('FB_IMG_1715862345123.jpg'));
+  assert.equal(d7.getUTCFullYear(), 2024);
+  assert.equal(d7.getUTCMonth(), 4);
+
+  const d8 = new Date(parseDateFromFilename('Фото 15.07.2024.jpg'));
+  assert.equal(d8.getFullYear(), 2024);
+  assert.equal(d8.getMonth(), 6);
+  assert.equal(d8.getDate(), 15);
+
+  // Android Photo Picker MediaStore ID (10 цифр) НЕ должен ошибочно распознаваться как дата
+  assert.equal(parseDateFromFilename('1000048291.jpg'), null);
+});
+
+test('9. Зашифрованный индекс галереи (CPV1-INDEX), зашифрованные миниатюры и ленивая загрузка оригинала', async (t) => {
+  process.env.LOG_SILENT = '1';
+  resetSandboxState();
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const adapter = new SandboxRestAdapter(`${baseUrl}/api/sandbox/files`, `${baseUrl}/api/sandbox/vault`);
+
+  const { dek } = await createVaultKeyBundle('IndexTestPass#2026', 100000);
+
+  // 1. Загружаем зашифрованную миниатюру и зашифрованный оригинал
+  const tinyThumb = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02, 0x03, 0xff, 0xd9]);
+  const { packet: thumbPacket } = await packPhotoContainer(tinyThumb, dek, {
+    name: 'thumb.jpg',
+    mimeType: 'image/jpeg',
+    timestamp: '2024-07-15T18:30:45.000Z',
+  });
+  const thumbInfo = await adapter.uploadThumbnail(thumbPacket);
+  assert.ok(thumbInfo.id);
+  assert.equal(thumbInfo.kind, 'thumb');
+
+  const { packet: origPacket, metadata: origMeta } = await packPhotoContainer(SAMPLE_JPEG, dek, {
+    name: 'IMG_20240715_183045.jpg',
+    mimeType: 'image/jpeg',
+    timestamp: '2024-07-15T18:30:45.000Z',
+    album: 'Отпуск',
+    camera: 'iPhone 15 Pro',
+  });
+  const origInfo = await adapter.uploadFile('cpv1_orig.cpv1', origPacket, { kind: 'photo' });
+
+  // 2. listFiles() обязан возвращать ТОЛЬКО оригиналы (без миниатюр)
+  const filesList = await adapter.listFiles();
+  assert.equal(filesList.length, 1);
+  assert.equal(filesList[0].id, origInfo.id);
+
+  // 3. Шифруем и сохраняем индекс галереи gallery-index.cpv1 (открытый JSON должен отклоняться)
+  const badIndexRes = await fetch(`${baseUrl}/api/sandbox/index`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: Buffer.from('{"plaintext":"forbidden"}'),
+  });
+  assert.equal(badIndexRes.status, 400);
+
+  const encryptedIndex = await packGalleryIndex(
+    {
+      entries: {
+        [origInfo.id]: {
+          id: origInfo.id,
+          storageName: origInfo.name,
+          thumbId: thumbInfo.id,
+          encryptedSize: origPacket.byteLength,
+          metadata: origMeta,
+        },
+      },
+    },
+    dek
+  );
+  await adapter.saveGalleryIndex(encryptedIndex);
+
+  // 4. Имитация открытия в новой вкладке: загружаем ТОЛЬКО индекс и миниатюру, оригинал НЕ трогаем
+  const loadedIndexBytes = await adapter.loadGalleryIndex();
+  const unpackedIndex = await unpackGalleryIndex(loadedIndexBytes, dek);
+  assert.equal(unpackedIndex.format, 'CPV1-INDEX');
+  assert.equal(unpackedIndex.entries[origInfo.id].metadata.timestamp, '2024-07-15T18:30:45.000Z');
+  assert.equal(unpackedIndex.entries[origInfo.id].thumbId, thumbInfo.id);
+
+  const loadedThumbBytes = await adapter.downloadFile(thumbInfo.id);
+  const unpackedThumb = await unpackPhotoContainer(loadedThumbBytes, dek);
+  assert.deepEqual(unpackedThumb.data, tinyThumb);
+
+  // 5. Полная очистка удаляет и оригиналы, и миниатюры, и зашифрованный индекс
+  await adapter.deleteAllVaultData();
+  assert.equal((await adapter.listFiles()).length, 0);
+  assert.equal(await adapter.loadGalleryIndex(), null);
+});
+
+test('10. Защита от перезаписи vault-meta.json и проверка соответствия ключа при восстановлении', async (t) => {
+  process.env.LOG_SILENT = '1';
+  resetSandboxState();
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const adapter = new SandboxRestAdapter(`${baseUrl}/api/sandbox/files`, `${baseUrl}/api/sandbox/vault`);
+
+  // 1. Создаём исходное хранилище #1 и сохраняем фото + индекс
+  const { dek: dek1, vaultMeta: meta1 } = await createVaultKeyBundle('OriginalPass#1', 100000);
+  await adapter.saveVaultMeta(meta1, { overwriteExisting: false });
+
+  const { packet: photo1 } = await packPhotoContainer(SAMPLE_JPEG, dek1, { name: 'safe.jpg' });
+  const uploaded = await adapter.uploadFile('safe.cpv1', photo1);
+  const index1 = await packGalleryIndex({ entries: { [uploaded.id]: { id: uploaded.id } } }, dek1);
+  await adapter.saveGalleryIndex(index1);
+
+  // 2. Попытка создать новое хранилище поверх существующего (overwriteExisting: false) обязана быть заблокирована (409)
+  const { dek: foreignDek, vaultMeta: foreignMeta } = await createVaultKeyBundle('ForeignPass#2', 100000);
+  await assert.rejects(
+    async () => adapter.saveVaultMeta(foreignMeta, { overwriteExisting: false }),
+    /VAULT_META_ALREADY_EXISTS/
+  );
+
+  // Убеждаемся, что исходный vault-meta.json на сервере НЕ был перезаписан
+  const stillOriginal = await adapter.loadVaultMeta();
+  assert.equal(stillOriginal.wrappedKey.ciphertextBase64, meta1.wrappedKey.ciphertextBase64);
+
+  // 3. Проверка чужого/устаревшего ключа перед восстановлением обязана провалиться на индексе и фото
+  const remoteIndex = await adapter.loadGalleryIndex();
+  await assert.rejects(async () => unpackGalleryIndex(remoteIndex, foreignDek));
+  const remotePhoto = await adapter.downloadFile(uploaded.id);
+  await assert.rejects(async () => decryptCpv1(remotePhoto, foreignDek));
+
+  // 4. Явная смена пароля (overwriteExisting: true) корректно обновляет vault-meta и сохраняет доступ к фото
+  const { vaultMeta: rewrappedMeta } = await rewrapVaultKeyBundle(dek1, 'NewStrongPass#3', 100000);
+  await adapter.saveVaultMeta(rewrappedMeta, { overwriteExisting: true });
+  const updatedMeta = await adapter.loadVaultMeta();
+  const { dek: restoredDek } = await unlockVaultKeyBundle('NewStrongPass#3', updatedMeta);
+  const unpacked = await unpackPhotoContainer(remotePhoto, restoredDek);
+  assert.deepEqual(unpacked.data, SAMPLE_JPEG);
+
+  // 5. Прямой аварийный ключ CPV1-KEY:... восстанавливает доступ БЕЗ старого пароля, а чужой ключ отвергается
+  const masterKeyStr = await exportMasterRecoveryKey(dek1);
+  assert.ok(masterKeyStr.startsWith('CPV1-KEY:'));
+  const recoveredDekNoPass = await importMasterRecoveryKey(masterKeyStr);
+  const unpackedNoPass = await unpackPhotoContainer(remotePhoto, recoveredDekNoPass);
+  assert.deepEqual(unpackedNoPass.data, SAMPLE_JPEG);
+
+  const foreignMasterKeyStr = await exportMasterRecoveryKey(foreignDek);
+  const importedForeignDek = await importMasterRecoveryKey(foreignMasterKeyStr);
+  await assert.rejects(async () => unpackGalleryIndex(remoteIndex, importedForeignDek));
 });

@@ -2,77 +2,90 @@
 <html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CPV1 Photo Vault — Защищенная фотогалерея (CPV1 Encrypted Photo Gallery)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/favicon.svg" />
+  <title>PhotoVault — Личная облачная фотогалерея (CPV1 Encrypted Photo Gallery)</title>
   <style>
     /* ==========================================================================
-       CPV1 PHOTO VAULT — GOOGLE MATERIAL DESIGN 3 (БЕЗ "НЕЙРОСЛОПА")
-       Светлая тема по умолчанию (#FFFFFF / #F0F4F9 / #C2E7FF / #0B57D0)
-       Темная тема (#131314 / #1E1F20 / #004A77 / #A8C7FA)
+       PHOTOVAULT — CLEAN CONSUMER GALLERY DESIGN (DESKTOP + MOBILE-FIRST)
+       Material Design 3 inspired, zero clutter, smooth touch interactions
        ========================================================================== */
     :root,
     [data-theme="light"] {
       --bg-page: #FFFFFF;
-      --bg-surface: #F0F4F9;
-      --bg-surface-hover: #E1E5EA;
+      --bg-subtle: #F4F6F9;
+      --bg-hover: #E9EEF5;
       --bg-card: #FFFFFF;
-      --bg-pill-active: #C2E7FF;
-      --text-pill-active: #001D35;
-      --text-primary: #1F1F1F;
-      --text-secondary: #444746;
-      --text-muted: #747775;
-      --accent-blue: #0B57D0;
-      --accent-blue-hover: #0842A0;
-      --accent-blue-soft: #D3E3FD;
-      --border-color: #E0E2E0;
-      --border-card: #DADCE0;
-      --success-color: #146C2E;
+      --bg-pill-active: #D3E3FD;
+      --text-pill-active: #041E49;
+      --text-primary: #1A1C1E;
+      --text-secondary: #5F6368;
+      --text-muted: #80868B;
+      --accent: #0B57D0;
+      --accent-hover: #0842A0;
+      --accent-soft: #E8F0FE;
+      --border: #E5E7EB;
+      --border-strong: #D2D6DC;
+      --success: #146C2E;
       --success-bg: #E6F4EA;
-      --warn-color: #B06000;
+      --warn: #B06000;
       --warn-bg: #FEF7E0;
-      --danger-color: #B3261E;
+      --danger: #C5221F;
       --danger-bg: #FCE8E6;
-      --shadow-elevation-1: 0 1px 2px 0 rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
-      --shadow-elevation-2: 0 1px 3px 0 rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
+      --skeleton-base: #ECEFF3;
+      --skeleton-shine: #F7F9FC;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.08);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.18);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     [data-theme="dark"] {
-      --bg-page: #131314;
-      --bg-surface: #1E1F20;
-      --bg-surface-hover: #282A2C;
-      --bg-card: #1E1F20;
+      --bg-page: #111214;
+      --bg-subtle: #1B1D21;
+      --bg-hover: #262930;
+      --bg-card: #181A1E;
       --bg-pill-active: #004A77;
       --text-pill-active: #C2E7FF;
-      --text-primary: #E3E3E3;
-      --text-secondary: #C4C7C5;
-      --text-muted: #8E918F;
-      --accent-blue: #A8C7FA;
-      --accent-blue-hover: #D3E3FD;
-      --accent-blue-soft: #004A77;
-      --border-color: #444746;
-      --border-card: #444746;
-      --success-color: #81C995;
-      --success-bg: #0D3B1E;
-      --warn-color: #FDD663;
-      --warn-bg: #3C2E00;
-      --danger-color: #F2B8B5;
-      --danger-bg: #601410;
-      --shadow-elevation-1: 0 1px 3px 0 rgba(0, 0, 0, 0.6), 0 4px 8px 3px rgba(0, 0, 0, 0.35);
-      --shadow-elevation-2: 0 2px 6px 2px rgba(0, 0, 0, 0.65), 0 6px 12px 4px rgba(0, 0, 0, 0.45);
+      --text-primary: #E8EAED;
+      --text-secondary: #9AA0A6;
+      --text-muted: #767C84;
+      --accent: #8AB4F8;
+      --accent-hover: #AECBFA;
+      --accent-soft: #1E2C42;
+      --border: #2A2D34;
+      --border-strong: #3C4048;
+      --success: #81C995;
+      --success-bg: #0E331B;
+      --warn: #FDD663;
+      --warn-bg: #3A2C06;
+      --danger: #F28B82;
+      --danger-bg: #4A1816;
+      --skeleton-base: #202329;
+      --skeleton-shine: #2B2F37;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.7);
     }
 
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100vh;
-      font-family: 'Google Sans', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      min-height: 100%;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Google Sans', 'Roboto', 'Segoe UI', Arial, sans-serif;
       background-color: var(--bg-page);
       color: var(--text-primary);
       -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: none;
     }
 
     .hidden {
@@ -83,372 +96,92 @@
       flex-shrink: 0;
     }
 
-    code {
-      font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.85em;
+    button {
+      font-family: inherit;
     }
 
     /* ==========================================================================
-       ЭКРАН ВХОДА GOOGLE ACCOUNTS (1-В-1 КАК accounts.google.com)
+       SHARED BUTTONS & INPUTS
        ========================================================================== */
-    .google-auth-viewport {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
-      background-color: var(--bg-surface);
-    }
-
-    .google-auth-card {
-      width: 100%;
-      max-width: 450px;
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-card);
-      border-radius: 28px;
-      padding: 40px 40px 36px;
-    }
-
-    .google-auth-header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-
-    .google-auth-title {
-      font-size: 24px;
-      font-weight: 400;
-      line-height: 1.3333;
-      color: var(--text-primary);
-      margin: 16px 0 8px;
-    }
-
-    .google-auth-subtitle {
-      font-size: 15px;
-      font-weight: 400;
-      line-height: 1.5;
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    .google-auth-subtitle strong {
-      color: var(--accent-blue);
-      font-weight: 500;
-    }
-
-    .account-chooser-list {
-      list-style: none;
-      margin: 20px 0 0;
-      padding: 0;
-      border-top: 1px solid var(--border-color);
-    }
-
-    .account-chooser-item {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 14px 8px;
-      border-bottom: 1px solid var(--border-color);
-      cursor: pointer;
-      transition: background-color 0.12s ease;
-      border-radius: 8px;
-    }
-
-    .account-chooser-item:hover {
-      background-color: var(--bg-surface);
-    }
-
-    .account-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background-color: #0B57D0;
-      color: #FFFFFF;
-      font-size: 16px;
-      font-weight: 500;
+    .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      user-select: none;
-      flex-shrink: 0;
-    }
-
-    .account-avatar.avatar-secondary {
-      background-color: #146C2E;
-    }
-
-    .account-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .account-name {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--text-primary);
-      line-height: 1.4;
-    }
-
-    .account-email {
-      font-size: 12px;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .selected-account-chip {
-      display: inline-flex;
-      align-items: center;
       gap: 8px;
-      padding: 4px 12px 4px 6px;
-      border: 1px solid var(--border-card);
-      border-radius: 9999px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-primary);
-      margin-top: 12px;
-      cursor: pointer;
-    }
-
-    .selected-account-chip:hover {
-      background-color: var(--bg-surface);
-    }
-
-    .selected-account-chip .account-avatar {
-      width: 22px;
-      height: 22px;
-      font-size: 12px;
-    }
-
-    .g-field {
-      margin-bottom: 16px;
-      text-align: left;
-    }
-
-    .g-label {
-      display: block;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-    }
-
-    .g-input {
-      width: 100%;
-      padding: 13px 15px;
-      font-size: 15px;
-      font-family: inherit;
-      color: var(--text-primary);
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-card);
-      border-radius: 4px;
-      outline: none;
-      transition: border-color 0.15s ease;
-    }
-
-    .g-input:focus {
-      border-color: var(--accent-blue);
-      box-shadow: inset 0 0 0 1px var(--accent-blue);
-    }
-
-    .g-btn-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-top: 28px;
-    }
-
-    .g-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 40px;
+      height: 42px;
       padding: 0 20px;
       border-radius: 9999px;
-      font-family: inherit;
+      border: 1px solid transparent;
       font-size: 14px;
       font-weight: 500;
-      border: none;
       cursor: pointer;
-      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.1s ease, opacity 0.16s ease;
       white-space: nowrap;
+      text-decoration: none;
     }
 
-    .g-btn:disabled {
-      opacity: 0.55;
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.52;
       cursor: not-allowed;
     }
 
-    .g-btn-primary {
-      background-color: #0B57D0;
+    .btn-primary {
+      background-color: var(--accent);
       color: #FFFFFF;
     }
-
-    .g-btn-primary:hover:not(:disabled) {
-      background-color: #0842A0;
-      box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.3);
+    [data-theme="dark"] .btn-primary {
+      color: #062E6F;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
     }
 
-    .g-btn-tonal {
+    .btn-tonal {
       background-color: var(--bg-pill-active);
       color: var(--text-pill-active);
     }
-
-    .g-btn-tonal:hover:not(:disabled) {
+    .btn-tonal:hover:not(:disabled) {
       filter: brightness(0.96);
     }
 
-    .g-btn-outlined {
+    .btn-outlined {
       background-color: transparent;
-      color: var(--accent-blue);
-      border: 1px solid var(--border-card);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-outlined:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
     }
 
-    .g-btn-outlined:hover:not(:disabled) {
-      background-color: var(--bg-surface);
-    }
-
-    .g-btn-text {
+    .btn-text {
       background-color: transparent;
-      color: var(--accent-blue);
+      color: var(--accent);
       padding: 0 12px;
     }
-
-    .g-btn-text:hover:not(:disabled) {
-      background-color: var(--bg-surface);
+    .btn-text:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
     }
 
-    .g-btn-danger {
+    .btn-danger {
       background-color: var(--danger-bg);
-      color: var(--danger-color);
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) {
+      filter: brightness(0.95);
     }
 
-    .g-btn-sm {
-      height: 32px;
-      padding: 0 12px;
-      font-size: 12px;
-    }
-
-    .oauth-scope-box {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-      padding: 16px;
-      border-radius: 12px;
-      background-color: var(--bg-surface);
-      margin: 20px 0;
-      text-align: left;
-    }
-
-    .oauth-scope-text {
+    .btn-sm {
+      height: 36px;
+      padding: 0 14px;
       font-size: 13px;
-      line-height: 1.5;
-      color: var(--text-secondary);
     }
 
-    .oauth-scope-text strong {
-      color: var(--text-primary);
-      display: block;
-      margin-bottom: 2px;
-      font-size: 14px;
-    }
-
-    .google-auth-footer {
-      max-width: 450px;
+    .btn-full {
       width: 100%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px 8px 0;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    /* ==========================================================================
-       ГЛАВНЫЙ ИНТЕРФЕЙС CPV1 PHOTO VAULT (В СТИЛЕ GOOGLE PHOTOS MATERIAL 3)
-       ========================================================================== */
-    .photos-app-layout {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
-      background-color: var(--bg-page);
-    }
-
-    /* Верхняя панель 64px */
-    .photos-topbar {
-      height: 64px;
-      padding: 0 16px 0 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      background-color: var(--bg-page);
-      border-bottom: 1px solid var(--border-color);
-      flex-shrink: 0;
-      z-index: 20;
-    }
-
-    .topbar-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 244px;
-      user-select: none;
-    }
-
-    .topbar-brand-title {
-      font-size: 20px;
-      font-weight: 500;
-      color: var(--text-primary);
-      letter-spacing: -0.2px;
-      white-space: nowrap;
-    }
-
-    .topbar-e2ee-badge {
-      font-size: 11px;
-      font-weight: 500;
-      padding: 2px 8px;
-      border-radius: 4px;
-      background-color: var(--bg-surface);
-      color: var(--text-secondary);
-      border: 1px solid var(--border-color);
-      white-space: nowrap;
-    }
-
-    .topbar-search-wrap {
-      flex: 1;
-      max-width: 680px;
-      height: 48px;
-      background-color: var(--bg-surface);
-      border-radius: 28px;
-      display: flex;
-      align-items: center;
-      padding: 0 16px;
-      gap: 12px;
-      transition: background-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .topbar-search-wrap:focus-within {
-      background-color: var(--bg-card);
-      box-shadow: var(--shadow-elevation-1);
-    }
-
-    .topbar-search-wrap input {
-      flex: 1;
-      border: none;
-      background: transparent;
-      font-family: inherit;
-      font-size: 15px;
-      color: var(--text-primary);
-      outline: none;
-    }
-
-    .topbar-search-wrap input::placeholder {
-      color: var(--text-secondary);
     }
 
     .icon-btn {
@@ -462,373 +195,940 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background-color 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .icon-btn:hover {
-      background-color: var(--bg-surface-hover);
+      background-color: var(--bg-subtle);
       color: var(--text-primary);
     }
 
-    .topbar-actions {
+    .field {
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input {
+      width: 100%;
+      height: 46px;
+      padding: 0 14px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text-primary);
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    textarea.input {
+      height: auto;
+      padding: 12px 14px;
+      resize: vertical;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .input-with-eye {
+      padding-right: 44px;
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .eye-btn:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-subtle);
+    }
+
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+    .alert-error {
+      background-color: var(--danger-bg);
+      color: var(--danger);
+    }
+    .alert-info {
+      background-color: var(--accent-soft);
+      color: var(--text-pill-active);
+    }
+    .alert-success {
+      background-color: var(--success-bg);
+      color: var(--success);
+    }
+
+    /* User Avatar */
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: none;
+      padding: 0;
+    }
+    [data-theme="dark"] .avatar {
+      color: #062E6F;
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* ==========================================================================
+       SCREEN 1 & SCREEN 2 — ONBOARDING / SIGN-IN & VAULT UNLOCK
+       ========================================================================== */
+    .auth-screen {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px calc(24px + var(--safe-bottom));
+      background-color: var(--bg-subtle);
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 30px 30px;
+      box-shadow: var(--shadow-sm);
+      text-align: center;
+      animation: fadeUp 0.25s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .brand-mark-lg {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .auth-title {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      margin: 0 0 8px;
+      color: var(--text-primary);
+    }
+
+    .auth-subtitle {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      margin: 0 0 24px;
+    }
+
+    .feature-list {
+      list-style: none;
+      margin: 0 0 26px;
+      padding: 16px;
+      border-radius: 16px;
+      background-color: var(--bg-subtle);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .feature-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .feature-list li svg {
+      color: var(--accent);
+      margin-top: 1px;
+    }
+
+    /* Drive Permission Recovery Card */
+    .permission-card {
+      text-align: left;
+      padding: 18px;
+      border-radius: 18px;
+      border: 1px solid var(--accent);
+      background-color: var(--accent-soft);
+      margin-bottom: 18px;
+    }
+
+    .permission-card-title {
       display: flex;
       align-items: center;
       gap: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 8px;
     }
 
-    .drive-folder-chip {
+    .permission-card-desc {
+      margin: 0 0 12px;
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--text-secondary);
+    }
+
+    .permission-check-hint {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-primary);
+      margin-bottom: 14px;
+    }
+
+    .permission-check-box {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      height: 36px;
-      padding: 0 12px;
-      border-radius: 8px;
-      background-color: var(--bg-surface);
-      color: var(--text-secondary);
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .btn-google {
+      width: 100%;
+      height: 48px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-google:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-google:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px 5px 6px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-subtle);
       font-size: 13px;
       font-weight: 500;
-      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      margin-bottom: 20px;
+      max-width: 100%;
+    }
+
+    .user-chip .avatar {
+      width: 24px;
+      height: 24px;
+      font-size: 11px;
+    }
+
+    .user-chip-email {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Password strength bar */
+    .strength-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .strength-track {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background-color: var(--border);
+      overflow: hidden;
+    }
+    .strength-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 2px;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+    .strength-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 68px;
+      text-align: right;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 2.5px solid var(--border-strong);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ==========================================================================
+       SCREEN 3 — MAIN GALLERY SHELL (DESKTOP SIDEBAR + MOBILE BOTTOM BAR)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-page);
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 64px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background-color: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+      user-select: none;
+    }
+
+    .brand-icon-sm {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+    }
+
+    /* Search Pill */
+    .search-pill {
+      flex: 1;
+      max-width: 600px;
+      height: 44px;
+      background-color: var(--bg-subtle);
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 10px;
+      border: 1px solid transparent;
+      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .search-pill:focus-within {
+      background-color: var(--bg-card);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .search-pill input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text-primary);
+      outline: none;
+      min-width: 0;
+    }
+
+    .search-pill input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .mobile-search-toggle {
+      display: none;
+    }
+
+    /* Upload Dropdown Menu (Desktop) */
+    .upload-menu-wrap {
+      position: relative;
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      min-width: 220px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: var(--shadow-md);
+      z-index: 60;
+      animation: fadeUp 0.14s ease;
+    }
+
+    .dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 500;
       cursor: pointer;
+      text-align: left;
     }
 
-    .drive-folder-chip:hover {
-      background-color: var(--bg-surface-hover);
+    .dropdown-item:hover {
+      background-color: var(--bg-subtle);
     }
 
-    /* Рабочая область: Левый сайдбар 256px + Контент */
-    .photos-body {
+    .dropdown-item svg {
+      color: var(--text-secondary);
+    }
+
+    /* Workspace Body */
+    .workspace {
       display: flex;
       flex: 1;
       overflow: hidden;
     }
 
-    .photos-sidebar {
-      width: 256px;
-      background-color: var(--bg-page);
-      padding: 12px 12px 16px 0;
+    /* Desktop Left Sidebar */
+    .sidebar {
+      width: 240px;
+      padding: 14px 12px 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      border-right: 1px solid var(--border);
+      background-color: var(--bg-page);
       flex-shrink: 0;
       user-select: none;
     }
 
-    .sidebar-nav {
+    .nav-group {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
     }
 
-    .sidebar-item {
-      height: 48px;
-      padding: 0 16px 0 24px;
-      border-radius: 0 24px 24px 0;
+    .nav-btn {
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 9999px;
       border: none;
       background: transparent;
       color: var(--text-secondary);
-      font-family: inherit;
       font-size: 14px;
       font-weight: 500;
       display: flex;
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
-      transition: background-color 0.12s ease;
-      text-align: left;
+      transition: background-color 0.14s ease, color 0.14s ease;
     }
 
-    .sidebar-item:hover {
-      background-color: var(--bg-surface);
+    .nav-btn:hover {
+      background-color: var(--bg-subtle);
       color: var(--text-primary);
     }
 
-    .sidebar-item.active {
+    .nav-btn.active {
       background-color: var(--bg-pill-active);
       color: var(--text-pill-active);
       font-weight: 600;
     }
 
-    .sidebar-item-left {
+    .nav-btn-left {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
 
-    .sidebar-badge-count {
+    .nav-count {
       font-size: 12px;
-      color: inherit;
-      opacity: 0.85;
+      opacity: 0.8;
     }
 
-    .sidebar-storage-box {
-      margin: 12px 0 0 12px;
-      padding: 16px;
-      border-top: 1px solid var(--border-color);
-      font-size: 13px;
+    .sidebar-storage {
+      padding: 14px 12px 4px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
       color: var(--text-secondary);
     }
 
-    .storage-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 500;
-      color: var(--text-primary);
-      margin-bottom: 10px;
-    }
-
-    .storage-bar-track {
-      width: 100%;
+    .storage-bar {
       height: 4px;
-      background-color: var(--bg-surface);
       border-radius: 2px;
+      background-color: var(--bg-subtle);
       overflow: hidden;
-      margin-bottom: 8px;
+      margin: 8px 0;
     }
 
-    .storage-bar-fill {
+    .storage-fill {
       height: 100%;
-      width: 6%;
-      background-color: var(--accent-blue);
+      width: 4%;
+      background-color: var(--accent);
       border-radius: 2px;
-      transition: width 0.25s ease;
+      transition: width 0.3s ease;
     }
 
-    .photos-main {
+    .drive-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .drive-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Main Content Area */
+    .main-scroll {
       flex: 1;
       overflow-y: auto;
-      padding: 16px 24px 64px;
+      -webkit-overflow-scrolling: touch;
+      padding: 20px 24px 80px;
       background-color: var(--bg-page);
     }
 
-    .section-toolbar {
+    .view-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 12px;
-      padding-bottom: 16px;
-      margin-bottom: 16px;
-      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
     }
 
-    .section-title {
-      font-size: 18px;
-      font-weight: 400;
-      color: var(--text-primary);
+    .view-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-title {
       margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
     }
 
-    /* ==========================================================================
-       ПЛОТНАЯ СЕТКА ФОТОГРАФИЙ (gap: 4px, border-radius: 2px)
-       ========================================================================== */
-    .date-group {
+    /* Date Sections & Photo Grid */
+    .date-section {
       margin-bottom: 28px;
     }
 
-    .date-group-header {
+    .date-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 16px;
-      font-weight: 500;
-      color: var(--text-primary);
-      margin-bottom: 10px;
-      padding: 4px 0;
     }
 
-    .date-group-sub {
-      font-size: 13px;
+    .date-count {
+      font-size: 12px;
       font-weight: 400;
-      color: var(--text-secondary);
+      color: var(--text-muted);
     }
 
-    .google-photos-grid {
+    .photo-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 4px;
-      width: 100%;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 6px;
     }
 
-    .gp-tile {
+    .photo-tile {
       position: relative;
-      height: 185px;
-      min-height: 185px;
-      background-color: var(--bg-surface);
-      border-radius: 2px;
+      aspect-ratio: 4 / 3;
+      border-radius: 8px;
       overflow: hidden;
+      background-color: var(--bg-subtle);
       cursor: pointer;
     }
 
-    .gp-tile img {
+    .photo-tile img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      image-orientation: from-image;
       display: block;
-      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+      transition: transform 0.24s cubic-bezier(0.2, 0, 0, 1), opacity 0.2s ease;
     }
 
-    .gp-tile:hover img {
-      transform: scale(1.02);
+    .photo-tile.is-loading-thumb {
+      background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--border) 50%, var(--bg-subtle) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
     }
 
-    .gp-tile-overlay {
+    .photo-tile.is-loading-thumb img {
+      opacity: 0;
+    }
+
+    .lightbox-loading-pill {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background-color: rgba(15, 17, 21, 0.78);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .lightbox-loading-pill .spinner {
+      width: 14px;
+      height: 14px;
+      border-width: 2px;
+      border-color: rgba(255, 255, 255, 0.28);
+      border-top-color: #FFFFFF;
+    }
+
+    /* Timeline Filter Pills (Sticky — never disappears while scrolling) */
+    .timeline-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background-color: var(--bg-page);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 8px 0 12px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .timeline-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .timeline-chip {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-page);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .timeline-chip:hover {
+      background-color: var(--bg-subtle);
+    }
+    .timeline-chip.active {
+      background-color: var(--bg-pill-active);
+      color: var(--text-pill-active);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .photo-tile:hover img {
+      transform: scale(1.03);
+    }
+
+    .tile-overlay {
       position: absolute;
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(0, 0, 0, 0.42) 0%,
+        rgba(0, 0, 0, 0.38) 0%,
         transparent 38%,
         transparent 68%,
         rgba(0, 0, 0, 0.42) 100%
       );
       opacity: 0;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.16s ease;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       padding: 8px;
     }
 
-    .gp-tile:hover .gp-tile-overlay,
-    .gp-tile.is-fav .gp-tile-overlay {
+    .photo-tile:hover .tile-overlay,
+    .photo-tile.is-fav .tile-overlay {
       opacity: 1;
     }
 
-    .gp-tile-top,
-    .gp-tile-bottom {
+    .tile-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
 
-    .gp-overlay-btn {
+    .tile-action-btn {
       width: 32px;
       height: 32px;
       border-radius: 50%;
       border: none;
-      background: rgba(0, 0, 0, 0.38);
+      background: rgba(0, 0, 0, 0.4);
       color: #FFFFFF;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background-color 0.12s ease;
+      transition: background-color 0.14s ease, transform 0.1s ease;
     }
 
-    .gp-overlay-btn:hover {
+    .tile-action-btn:hover {
       background: rgba(0, 0, 0, 0.68);
     }
 
-    .gp-overlay-btn.fav-active {
+    .tile-action-btn.fav-active {
       color: #FBBC04;
     }
 
-    .gp-lock-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(0, 0, 0, 0.55);
-      color: #FFFFFF;
-      font-size: 11px;
-      font-weight: 500;
+    /* Albums Grid */
+    .albums-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 18px;
     }
 
-    .gp-empty-state {
-      max-width: 520px;
-      margin: 64px auto;
-      text-align: center;
-      padding: 32px 24px;
+    .album-card {
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
-    .gp-empty-illustration {
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      background-color: var(--bg-surface);
-      color: var(--accent-blue);
+    .album-cover {
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      overflow: hidden;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 0 auto 20px;
+      color: var(--text-muted);
     }
 
-    /* ==========================================================================
-       ВКЛАДКА «ПАПКА GOOGLE ДИСКА» (Мой диск > CryptoPhotos_Vault)
-       ========================================================================== */
-    .gdrive-breadcrumbs {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 18px;
-      color: var(--text-secondary);
-    }
-
-    .gdrive-breadcrumbs strong {
-      color: var(--text-primary);
-      font-weight: 500;
-    }
-
-    .gdrive-table-wrap {
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      overflow-x: auto;
-      background-color: var(--bg-card);
-    }
-
-    .gdrive-table {
+    .album-cover img {
       width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.24s ease;
     }
 
-    .gdrive-table th,
-    .gdrive-table td {
-      padding: 12px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border-color);
-      vertical-align: middle;
+    .album-card:hover .album-cover img {
+      transform: scale(1.04);
     }
 
-    .gdrive-table th {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      background-color: var(--bg-surface);
-      white-space: nowrap;
-    }
-
-    .gdrive-table tr:hover td {
-      background-color: var(--bg-surface);
-    }
-
-    .gdrive-file-cell {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 500;
+    .album-name {
+      font-size: 14px;
+      font-weight: 600;
       color: var(--text-primary);
-      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .status-pill-ok {
+    .album-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Shimmer Skeleton */
+    .skeleton-tile {
+      aspect-ratio: 4 / 3;
+      border-radius: 8px;
+      background: linear-gradient(
+        90deg,
+        var(--skeleton-base) 25%,
+        var(--skeleton-shine) 50%,
+        var(--skeleton-base) 75%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite linear;
+    }
+
+    @keyframes shimmer {
+      from { background-position: 200% 0; }
+      to { background-position: -200% 0; }
+    }
+
+    /* Empty State */
+    .empty-state {
+      max-width: 460px;
+      margin: 56px auto;
+      text-align: center;
+      padding: 24px 16px;
+    }
+
+    .empty-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background-color: var(--bg-subtle);
+      color: var(--accent);
       display: inline-flex;
       align-items: center;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 500;
-      background-color: var(--success-bg);
-      color: var(--success-color);
-      white-space: nowrap;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .empty-state h3 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .empty-state p {
+      margin: 0 0 24px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
     }
 
     /* ==========================================================================
-       ПОЛНОЭКРАННЫЙ ЧЕРНЫЙ ПРОСМОТРЩИК (LIGHTBOX #000000)
+       MOBILE BOTTOM NAVIGATION & FAB
        ========================================================================== */
-    .gp-lightbox {
+    .mobile-bottom-nav {
+      display: none;
+    }
+
+    .mobile-fab {
+      display: none;
+    }
+
+    .mobile-search-bar {
+      display: none;
+    }
+
+    /* ==========================================================================
+       FULLSCREEN SMOOTH LIGHTBOX (DESKTOP + TOUCH SWIPE & ZOOM)
+       ========================================================================== */
+    .lightbox {
       position: fixed;
       inset: 0;
       z-index: 100;
@@ -836,21 +1136,47 @@
       color: #FFFFFF;
       display: flex;
       flex-direction: column;
+      animation: fadeIn 0.16s ease;
+      touch-action: none;
     }
 
-    .gp-lightbox-topbar {
-      height: 64px;
-      padding: 0 16px;
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .lightbox-bar {
+      height: 60px;
+      padding: 0 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, transparent 100%);
-      z-index: 2;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, transparent 100%);
+      z-index: 5;
+      flex-shrink: 0;
     }
 
-    .gp-lightbox-icon-btn {
-      width: 40px;
-      height: 40px;
+    .lightbox-title-wrap {
+      min-width: 0;
+      margin-left: 4px;
+    }
+
+    .lightbox-title {
+      font-size: 15px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lightbox-date {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .lightbox-icon-btn {
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       border: none;
       background: transparent;
@@ -859,36 +1185,40 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      transition: background-color 0.15s ease;
     }
 
-    .gp-lightbox-icon-btn:hover {
+    .lightbox-icon-btn:hover {
       background-color: rgba(255, 255, 255, 0.14);
     }
 
-    .gp-lightbox-body {
+    .lightbox-body {
       flex: 1;
       display: flex;
       overflow: hidden;
       position: relative;
     }
 
-    .gp-lightbox-stage {
+    .lightbox-stage {
       flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
       position: relative;
-      padding: 16px;
+      overflow: hidden;
       user-select: none;
     }
 
-    .gp-lightbox-stage img {
+    .lightbox-stage img {
       max-width: 100%;
-      max-height: calc(100vh - 96px);
+      max-height: 100%;
       object-fit: contain;
+      image-orientation: from-image;
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+      will-change: transform;
     }
 
-    .gp-nav-arrow {
+    .lightbox-arrow {
       position: absolute;
       top: 50%;
       transform: translateY(-50%);
@@ -896,688 +1226,860 @@
       height: 48px;
       border-radius: 50%;
       border: none;
-      background-color: rgba(32, 33, 36, 0.65);
+      background-color: rgba(255, 255, 255, 0.12);
       color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       transition: background-color 0.15s ease;
+      z-index: 4;
     }
 
-    .gp-nav-arrow:hover {
-      background-color: rgba(60, 64, 67, 0.9);
+    .lightbox-arrow:hover {
+      background-color: rgba(255, 255, 255, 0.24);
     }
 
-    .gp-nav-prev { left: 20px; }
-    .gp-nav-next { right: 20px; }
+    .lightbox-prev { left: 18px; }
+    .lightbox-next { right: 18px; }
 
-    .gp-info-drawer {
-      width: 360px;
+    /* Info Drawer (Desktop side panel / Mobile bottom sheet) */
+    .info-drawer {
+      width: 340px;
       background-color: var(--bg-card);
       color: var(--text-primary);
-      border-left: 1px solid var(--border-color);
-      padding: 20px 24px;
+      border-left: 1px solid var(--border);
+      padding: 20px 22px;
       overflow-y: auto;
+      z-index: 6;
     }
 
-    .gp-info-list {
-      list-style: none;
-      padding: 0;
-      margin: 16px 0 0;
-    }
-
-    .gp-info-list li {
-      padding: 12px 0;
-      border-bottom: 1px solid var(--border-color);
-      font-size: 13px;
-      color: var(--text-secondary);
-      word-break: break-all;
-    }
-
-    .gp-info-list strong {
-      display: block;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-
-    /* ==========================================================================
-       ПЛАВАЮЩЕЕ ОКНО ЗАГРУЗКИ (ПРАВЫЙ НИЖНИЙ УГОЛ)
-       ========================================================================== */
-    .gdrive-upload-tray {
-      position: fixed;
-      right: 24px;
-      bottom: 24px;
-      width: 360px;
-      max-width: calc(100vw - 32px);
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-card);
-      border-radius: 12px;
-      box-shadow: var(--shadow-elevation-2);
-      z-index: 90;
-      overflow: hidden;
-    }
-
-    .gdrive-tray-header {
-      background-color: #1F1F1F;
-      color: #FFFFFF;
-      padding: 12px 16px;
+    .info-drawer-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 14px;
-      font-weight: 500;
+      margin-bottom: 16px;
     }
 
-    .gdrive-tray-body {
-      padding: 14px 16px;
+    .info-drawer-head h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
     }
 
-    .tray-steps {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      margin-bottom: 10px;
+    .info-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
     }
 
-    .pipe-step {
+    .info-list li {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .info-list strong {
+      display: block;
       font-size: 11px;
-      padding: 4px;
-      border-radius: 4px;
-      background-color: var(--bg-surface);
+      font-weight: 500;
       color: var(--text-muted);
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .pipe-step.active {
-      background-color: var(--accent-blue-soft);
-      color: var(--accent-blue);
-      font-weight: 500;
-    }
-
-    .pipe-step.done {
-      background-color: var(--success-bg);
-      color: var(--success-color);
-      font-weight: 500;
-    }
-
-    .pipe-step.error {
-      background-color: var(--danger-bg);
-      color: var(--danger-color);
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
 
     /* ==========================================================================
-       МОДАЛЬНЫЕ ОКНА (ИНСПЕКТОР БИНАРНОГО ДАМПА .CPV1 И СЕЙФ КЛЮЧЕЙ)
+       MODALS, SHEETS & FLOATING PROGRESS TOAST
        ========================================================================== */
-    .g-modal-backdrop {
+    .modal-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 95;
-      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 110;
+      background-color: rgba(0, 0, 0, 0.48);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
+      animation: fadeIn 0.14s ease;
     }
 
-    .g-modal-dialog {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-card);
-      border-radius: 24px;
-      max-width: 740px;
+    .modal-dialog {
       width: 100%;
-      max-height: 90vh;
+      max-width: 480px;
+      max-height: 88dvh;
       overflow-y: auto;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
       padding: 24px;
-      box-shadow: var(--shadow-elevation-2);
+      box-shadow: var(--shadow-lg);
+      animation: fadeUp 0.18s cubic-bezier(0.2, 0, 0, 1);
     }
 
-    .hex-dump-box {
-      background-color: #131314;
-      color: #E3E3E3;
-      border-radius: 8px;
-      padding: 14px;
-      font-family: 'Roboto Mono', monospace;
-      font-size: 12px;
-      line-height: 1.6;
-      overflow-x: auto;
-      white-space: pre;
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
     }
 
-    .log-box {
-      background-color: #131314;
-      color: #E3E3E3;
-      border-radius: 8px;
-      padding: 12px;
-      max-height: 180px;
-      overflow-y: auto;
-      font-family: 'Roboto Mono', monospace;
-      font-size: 12px;
+    .modal-head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
     }
 
-    .log-line {
-      padding: 3px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .log-success { color: #81C995; }
-    .log-warn { color: #FDD663; }
-    .log-error { color: #F2B8B5; }
-    .log-info { color: #E3E3E3; }
-
-    .window-drop-zone {
-      position: fixed;
-      inset: 16px;
-      z-index: 120;
-      border: 2px dashed var(--accent-blue);
+    .settings-section {
+      padding: 16px;
       border-radius: 16px;
+      background-color: var(--bg-subtle);
+      margin-bottom: 14px;
+    }
+
+    .settings-section-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 6px;
+    }
+
+    .settings-section-desc {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      margin: 0 0 12px;
+    }
+
+    /* Upload Progress Pill */
+    .upload-pill {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 320px;
+      max-width: calc(100vw - 32px);
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-md);
+      z-index: 90;
+      animation: fadeUp 0.18s ease;
+    }
+
+    .upload-pill-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background-color: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+
+    /* Drag & Drop Overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 14px;
+      z-index: 130;
+      border: 2px dashed var(--accent);
+      border-radius: 24px;
       background-color: rgba(11, 87, 208, 0.08);
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       pointer-events: none;
     }
 
-    @media (max-width: 860px) {
-      .photos-sidebar {
-        display: none;
+    .drop-overlay-card {
+      background-color: var(--bg-card);
+      padding: 22px 32px;
+      border-radius: 18px;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+
+    /* Mobile Bottom Sheet (for Upload choice) */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 115;
+      background-color: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sheet-card {
+      width: 100%;
+      max-width: 520px;
+      background-color: var(--bg-card);
+      border-radius: 24px 24px 0 0;
+      padding: 12px 16px calc(20px + var(--safe-bottom));
+      animation: slideUpSheet 0.2s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes slideUpSheet {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background-color: var(--border-strong);
+      margin: 0 auto 14px;
+    }
+
+    /* ==========================================================================
+       RESPONSIVE MOBILE LAYOUT (<= 768px — TRUE PHONE GALLERY EXPERIENCE)
+       ========================================================================== */
+    @media (max-width: 768px) {
+      .topbar {
+        height: 56px;
+        padding: 0 12px;
+        gap: 8px;
       }
-      .topbar-brand {
+
+      .brand-row {
         min-width: auto;
       }
-      .gp-lightbox-body {
+
+      .search-pill,
+      .upload-menu-wrap,
+      .sidebar {
+        display: none;
+      }
+
+      .mobile-search-toggle {
+        display: inline-flex;
+      }
+
+      .mobile-search-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background-color: var(--bg-page);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .mobile-search-bar .search-pill {
+        display: flex;
+        height: 40px;
+        max-width: none;
+      }
+
+      .main-scroll {
+        padding: 12px 0 calc(92px + var(--safe-bottom));
+      }
+
+      .view-header {
+        padding: 0 14px;
+        margin-bottom: 12px;
+      }
+
+      .view-title {
+        font-size: 20px;
+      }
+
+      .date-section {
+        margin-bottom: 18px;
+      }
+
+      .date-label {
+        padding: 0 14px;
+        font-size: 14px;
+        margin-bottom: 6px;
+      }
+
+      .timeline-bar {
+        padding: 8px 14px 10px;
+      }
+
+      /* 3-column tight phone photo grid */
+      .photo-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2px;
+      }
+
+      .photo-tile,
+      .skeleton-tile {
+        aspect-ratio: 1 / 1;
+        border-radius: 0;
+      }
+
+      /* On touch devices keep thumbnails crisp without permanent dark scrim */
+      .photo-tile .tile-overlay {
+        display: none;
+      }
+
+      .albums-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        padding: 0 14px;
+      }
+
+      /* Floating Action Button (+) */
+      .mobile-fab {
+        position: fixed;
+        right: 16px;
+        bottom: calc(74px + var(--safe-bottom));
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        border: none;
+        background-color: var(--accent);
+        color: #FFFFFF;
+        box-shadow: var(--shadow-md);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 45;
+      }
+      [data-theme="dark"] .mobile-fab {
+        color: #062E6F;
+      }
+
+      /* Bottom Tab Bar */
+      .mobile-bottom-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(60px + var(--safe-bottom));
+        padding-bottom: var(--safe-bottom);
+        background-color: var(--bg-card);
+        border-top: 1px solid var(--border);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        z-index: 40;
+      }
+
+      .mobile-nav-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .mobile-nav-btn.active {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .lightbox-arrow {
+        display: none;
+      }
+
+      .lightbox-body {
         flex-direction: column;
       }
-      .gp-info-drawer {
+
+      .info-drawer {
         width: 100%;
-        max-height: 42vh;
+        max-height: 52dvh;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        border-radius: 20px 20px 0 0;
+      }
+
+      .upload-pill {
+        left: 14px;
+        right: 14px;
+        width: auto;
+        bottom: calc(72px + var(--safe-bottom));
+      }
+
+      .auth-card {
+        padding: 28px 20px 24px;
+        border-radius: 20px;
       }
     }
   </style>
 </head>
 <body>
-  <!-- Скрытый input выбора фотографий -->
+  <!-- Скрытые inputs: выбор отдельных фото, оригиналов из «Файлов» (без потери дат на Android) и выбор целой папки -->
   <input id="photoFileInput" type="file" accept="image/*" multiple class="hidden" />
+  <input id="rawFileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.avif,.bmp" multiple class="hidden" />
+  <input id="folderFileInput" type="file" accept="image/*" webkitdirectory directory multiple class="hidden" />
 
-  <!-- Оверлей при перетаскивании фотографий мышью -->
-  <div id="windowDropOverlay" class="window-drop-zone hidden">
-    <div style="background: var(--bg-card); padding: 20px 32px; border-radius: 16px; box-shadow: var(--shadow-elevation-2); text-align: center;">
-      <div style="font-size: 16px; font-weight: 500; color: var(--text-primary);">
-        Отпустите файлы для шифрования CPV1 (AES-256-GCM)
-      </div>
-      <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">
-        Загрузка в Google Диск / CryptoPhotos_Vault
-      </div>
+  <!-- Оверлей Drag-and-Drop на ПК -->
+  <div id="windowDropOverlay" class="drop-overlay hidden">
+    <div class="drop-overlay-card">
+      <div style="font-size: 16px; font-weight: 600; margin-bottom: 4px;">Отпустите фотографии для загрузки</div>
+      <div style="font-size: 13px; color: var(--text-secondary);">Фотографии будут надёжно сохранены в вашу галерею</div>
     </div>
   </div>
 
   <!-- ========================================================================
-       ЭКРАН 1 И 2: ОКНО ВХОДА GOOGLE ACCOUNTS (1-В-1 КАК accounts.google.com)
-       Работает 100% автономно без ошибки 401: invalid_client
+       ЭКРАН 1: ВХОД В АККАУНТ GOOGLE
        ======================================================================== -->
-  <section id="screenAuth" class="google-auth-viewport">
-    <div class="google-auth-card">
-      <!-- Официальный 4-цветный логотип Google "G" для окна авторизации через Google -->
-      <div class="google-auth-header">
-        <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+  <section id="screenAuth" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark-lg" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 14.2a3.7 3.7 0 1 1 0-7.4 3.7 3.7 0 0 1 0 7.4zm0-5.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/>
+        </svg>
+      </div>
+
+      <h1 class="auth-title">PhotoVault</h1>
+      <p class="auth-subtitle">
+        Ваши личные фотографии на Google Диске — под защитой вашего пароля.
+      </p>
+
+      <div id="authErrorBanner" class="alert-box alert-error hidden"></div>
+
+      <!-- Помощник, если пользователь не поставил галочку доступа к Google Диску -->
+      <div id="drivePermissionBox" class="permission-card hidden">
+        <div class="permission-card-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--accent); flex-shrink: 0;">
+            <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM10 17l-3.5-3.5 1.41-1.41L10 14.17l5.59-5.59L17 10l-7 7z"/>
+          </svg>
+          <span>Нужно разрешить доступ к Google Диску</span>
+        </div>
+        <p class="permission-card-desc">
+          При входе не была отмечена галочка для Google Диска — без неё галерея не сможет сохранять и открывать ваши фото.
+        </p>
+        <div class="permission-check-hint">
+          <span class="permission-check-box" aria-hidden="true">✓</span>
+          <span>Нажмите кнопку ниже — откроется окно настроек разрешений Google. Поставьте галочку напротив <strong>Google Диска</strong> и нажмите «Продолжить».</span>
+        </div>
+        <button id="btnReconsentGoogle" class="btn btn-primary btn-full" type="button" style="height: 44px; margin-bottom: 8px;">
+          Открыть разрешения Google и поставить галочку
+        </button>
+        <a
+          id="linkGoogleAccountPerms"
+          class="btn btn-outlined btn-full btn-sm"
+          href="https://myaccount.google.com/connections"
+          target="_blank"
+          rel="noopener noreferrer"
+          style="text-decoration: none; height: 38px;"
+        >
+          Открыть настройки аккаунта Google ↗
+        </a>
+      </div>
+
+      <ul id="authFeatureList" class="feature-list">
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+          </svg>
+          <span>Фотографии защищаются прямо на вашем устройстве до отправки в облако</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+          </svg>
+          <span>Хранятся в отдельной папке на вашем Google Диске — доступ есть только у вас</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>
+          </svg>
+          <span>Удобный просмотр и загрузка фото и папок с телефона и компьютера</span>
+        </li>
+      </ul>
+
+      <!-- Кнопка настоящего входа через Google -->
+      <button id="btnSignInGoogle" class="btn-google" type="button">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
           <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
           <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
         </svg>
+        <span>Войти через Google</span>
+      </button>
 
-        <!-- Шаг 1: Заголовок выбора аккаунта -->
-        <div id="authHeaderStep1">
-          <h1 class="google-auth-title">Вход с аккаунтом Google</h1>
-          <p class="google-auth-subtitle">
-            Переход в приложение <strong>«CPV1 Photo Vault»</strong> (Защищенная фотогалерея)
-          </p>
-        </div>
-
-        <!-- Шаг 2: Заголовок разрешения OAuth 2.0 (drive.file) -->
-        <div id="authHeaderStep2" class="hidden">
-          <h1 class="google-auth-title" style="font-size: 20px;">
-            Приложение «CPV1 Photo Vault» запрашивает доступ к вашему аккаунту Google
-          </h1>
-          <div id="consentAccountChip" class="selected-account-chip">
-            <span id="consentAvatar" class="account-avatar">R</span>
-            <span id="consentEmail">ramizech654@gmail.com</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- ШАГ 1: СПИСОК АККАУНТОВ GOOGLE (Account Chooser) -->
-      <div id="authBodyStep1">
-        <ul class="account-chooser-list">
-          <li id="btnChooseAccountRamiz" class="account-chooser-item">
-            <div class="account-avatar">R</div>
-            <div class="account-info">
-              <div class="account-name">Рамиз Байдалин</div>
-              <div class="account-email">ramizech654@gmail.com</div>
-            </div>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-muted);">
-              <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
-            </svg>
-          </li>
-
-          <li id="btnChooseAccountVlad" class="account-chooser-item">
-            <div class="account-avatar avatar-secondary">В</div>
-            <div class="account-info">
-              <div class="account-name">Владислав Зверев</div>
-              <div class="account-email">vladzverev2006@gmail.com</div>
-            </div>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-muted);">
-              <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
-            </svg>
-          </li>
-
-          <li id="btnToggleCustomAccount" class="account-chooser-item">
-            <div class="account-avatar" style="background: var(--bg-surface); color: var(--text-secondary);">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-              </svg>
-            </div>
-            <div class="account-info">
-              <div class="account-name">Сменить аккаунт / Ввести другой email</div>
-            </div>
-          </li>
-        </ul>
-
-        <!-- Поле ввода произвольного email -->
-        <div id="customAccountForm" class="hidden" style="margin-top: 16px;">
-          <div class="g-field">
-            <label class="g-label" for="customEmailInput">Адрес электронной почты Google</label>
-            <input id="customEmailInput" class="g-input" type="email" placeholder="name@gmail.com" value="nurimov@gmail.com" />
-          </div>
-          <div style="display: flex; justify-content: flex-end;">
-            <button id="btnSubmitCustomEmail" class="g-btn g-btn-primary g-btn-sm" type="button">Далее</button>
-          </div>
-        </div>
-
-        <!-- Скрытые дополнительные параметры для прямой вставки внешнего OAuth токена -->
-        <div style="margin-top: 18px; text-align: center;">
-          <button id="btnToggleOAuthConfig" class="g-btn g-btn-text g-btn-sm" type="button" style="font-size: 12px; color: var(--text-muted);">
-            Дополнительные параметры OAuth 2.0 Token
-          </button>
-        </div>
-
-        <div id="oauthAdvancedBox" class="hidden" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
-          <div class="g-field">
-            <label class="g-label" for="gdriveClientId">Google OAuth Client ID (необязательно):</label>
-            <input id="gdriveClientId" class="g-input" type="text" placeholder="client-id.apps.googleusercontent.com" />
-          </div>
-          <div class="g-field">
-            <label class="g-label" for="gdriveAccessToken">Внешний OAuth Access Token (ya29...):</label>
-            <input id="gdriveAccessToken" class="g-input" type="password" placeholder="Оставьте пустым для автономного входа" />
-          </div>
-          <button id="btnConnectGdrive" class="g-btn g-btn-outlined g-btn-sm" type="button" style="width: 100%;">
-            Войти с внешним токеном
-          </button>
-        </div>
-
-        <button id="btnSignInGoogle" class="hidden" type="button"></button>
-        <button id="btnStartSandbox" class="hidden" type="button"></button>
-      </div>
-
-      <!-- ШАГ 2: ПОДТВЕРЖДЕНИЕ ДОСТУПА OAuth 2.0 (scope: drive.file) -->
-      <div id="authBodyStep2" class="hidden">
-        <div class="oauth-scope-box">
-          <!-- Иконка Google Drive -->
-          <svg width="28" height="28" viewBox="0 0 87.3 78" aria-hidden="true">
-            <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
-            <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
-            <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
-            <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
-            <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
-            <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
-          </svg>
-          <div class="oauth-scope-text">
-            <strong>Создание папки CryptoPhotos_Vault на Google Диске</strong>
-            Приложение «CPV1 Photo Vault» автоматически создаст изолированную папку <code>Мой диск / CryptoPhotos_Vault</code> для хранения зашифрованных контейнеров <code>.cpv1</code> и файла ключей <code>vault-meta.json</code> (область <code>drive.file</code>).
-          </div>
-        </div>
-
-        <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 0;">
-          Шифрование фотографий выполняется локально в вашем браузере алгоритмом AES-256-GCM до отправки в облачное хранилище.
-        </p>
-
-        <div class="g-btn-row">
-          <button id="btnConsentCancel" class="g-btn g-btn-text" type="button">Отмена</button>
-          <button id="btnConsentContinue" class="g-btn g-btn-primary" type="button">Продолжить</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="google-auth-footer">
-      <span>CPV1 Photo Vault (E2EE)</span>
-      <div style="display: flex; gap: 16px;">
-        <span>Спецификация CPV1</span>
-        <span>Безопасность</span>
+      <!-- Локальный режим: отображается автоматически только если на сервере еще не прописаны ключи Google OAuth -->
+      <div id="localDemoWrap" class="hidden" style="margin-top: 14px;">
+        <button id="btnStartLocalDemo" class="btn btn-text btn-sm" type="button">
+          Открыть локальный режим (без Google)
+        </button>
       </div>
     </div>
   </section>
 
   <!-- ========================================================================
-       ЭКРАН МАСТЕР-ПАРОЛЯ (ИНИЦИАЛИЗАЦИЯ ПАПКИ Мой диск / CryptoPhotos_Vault)
+       ЭКРАН 2: ПАРОЛЬ ГАЛЕРЕИ (СОЗДАНИЕ ИЛИ РАЗБЛОКИРОВКА)
        ======================================================================== -->
-  <section id="screenVault" class="google-auth-viewport hidden">
-    <div class="google-auth-card">
-      <div class="google-auth-header">
-        <!-- Фирменный логотип проекта CPV1 Photo Vault (Щит с объективом в цвете #0B57D0) -->
-        <svg width="42" height="42" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#0B57D0" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
-          <circle cx="12" cy="11.5" r="3.6" fill="#FFFFFF"/>
-          <circle cx="12" cy="11.5" r="1.8" fill="#0B57D0"/>
+  <section id="screenVault" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="brand-mark-lg" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
         </svg>
+      </div>
 
-        <h1 class="google-auth-title" style="font-size: 22px;">CPV1 Photo Vault</h1>
-        <div id="vaultUserChip" class="selected-account-chip">
-          <span id="vaultUserAvatar" class="account-avatar">R</span>
-          <span id="vaultUserEmail">ramizech654@gmail.com</span>
+      <div>
+        <div class="user-chip">
+          <span id="vaultAvatar" class="avatar">П</span>
+          <span id="vaultUserLabel" class="user-chip-email">Диск подключён</span>
         </div>
       </div>
 
-      <div id="vaultFolderBanner" style="padding: 10px 14px; border-radius: 8px; background-color: var(--success-bg); color: var(--success-color); font-size: 13px; font-weight: 500; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-        </svg>
-        <span>Google Диск: Мой диск / CryptoPhotos_Vault</span>
+      <!-- Состояние загрузки при проверке папки на Диске -->
+      <div id="vaultLoadingState" class="hidden" style="padding: 20px 0;">
+        <div class="spinner" style="margin-bottom: 12px;"></div>
+        <div style="font-size: 14px; color: var(--text-secondary);">Подключение к вашему Google Диску…</div>
       </div>
 
-      <p id="vaultScreenHint" style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0 0 16px;">
-        Из мастер-пароля через <code>PBKDF2-HMAC-SHA256</code> выводится ключ <code>KEK</code>, который зашифровывает 256-битный ключ фотогалереи <code>DEK</code>.
-      </p>
-
-      <div class="g-field">
-        <label class="g-label" for="vaultPassword">Мастер-пароль шифрования CPV1</label>
-        <input id="vaultPassword" class="g-input" type="password" value="DevOps-CPV1-StrongPass-2026!" autocomplete="off" />
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        <button id="btnOpenVaultMain" class="g-btn g-btn-primary" type="button" style="width: 100%;">
-          Открыть CPV1 Photo Vault
+      <!-- Состояние сетевой ошибки при проверке хранилища (создание нового хранилища заблокировано для защиты данных) -->
+      <div id="vaultErrorRetryState" class="hidden" style="padding: 6px 0;">
+        <h1 class="auth-title">Не удалось проверить хранилище</h1>
+        <p id="vaultRetryText" class="auth-subtitle" style="margin-bottom: 16px;">
+          Google Диск временно не отвечает. Чтобы случайно не перезаписать существующие ключи, создание нового альбома отключено до успешной проверки.
+        </p>
+        <div id="vaultRetryErrorDetail" class="alert-box alert-error hidden"></div>
+        <button id="btnRetryVaultCheck" class="btn btn-primary btn-full" type="button" style="height: 46px; margin-bottom: 10px;">
+          Повторить
         </button>
-        <div style="display: flex; gap: 8px;">
-          <button id="btnCreateVault" class="g-btn g-btn-outlined g-btn-sm" type="button" style="flex: 1;">
-            Создать новый сейф
-          </button>
-          <button id="btnUnlockVault" class="g-btn g-btn-outlined g-btn-sm" type="button" style="flex: 1;">
-            Разблокировать
-          </button>
-        </div>
-      </div>
-
-      <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-        <button id="btnBackToAuth" class="g-btn g-btn-text g-btn-sm" type="button">
+        <button id="btnRetrySwitchAccount" class="btn btn-text btn-sm" type="button">
           Сменить аккаунт
         </button>
-        <button id="btnShowRestoreOnVaultScreen" class="g-btn g-btn-text g-btn-sm" type="button">
-          Восстановить по ключу
-        </button>
       </div>
 
-      <!-- Форма аварийного восстановления в чистом браузере -->
-      <div id="vaultRestoreDrawer" class="hidden" style="margin-top: 14px; padding: 14px; border-radius: 12px; background-color: var(--bg-surface);">
-        <div class="g-field">
-          <label class="g-label" for="restorePasswordInput">Мастер-пароль</label>
-          <input id="restorePasswordInput" class="g-input" type="password" value="DevOps-CPV1-StrongPass-2026!" />
+      <!-- Форма ввода / создания пароля -->
+      <div id="vaultFormState">
+        <h1 id="vaultHeading" class="auth-title">Введите пароль</h1>
+        <p id="vaultSubtitle" class="auth-subtitle">Введите пароль, который вы придумали при первом входе</p>
+
+        <div id="vaultErrorBox" class="alert-box alert-error hidden"></div>
+
+        <form id="vaultForm" autocomplete="off">
+          <div class="field">
+            <label for="vaultPassword">Пароль</label>
+            <div class="input-wrap">
+              <input id="vaultPassword" name="vault_unlock_key" class="input input-with-eye" type="password" autocomplete="new-password" placeholder="Введите пароль" required />
+              <button id="btnTogglePassEye" class="eye-btn" type="button" aria-label="Показать пароль">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                </svg>
+              </button>
+            </div>
+            <div id="strengthRow" class="strength-row hidden">
+              <div class="strength-track"><div id="strengthFill" class="strength-fill"></div></div>
+              <span id="strengthLabel" class="strength-label"></span>
+            </div>
+          </div>
+
+          <div id="confirmPasswordField" class="field hidden">
+            <label for="vaultPasswordConfirm">Повторите пароль</label>
+            <input id="vaultPasswordConfirm" name="vault_unlock_confirm" class="input" type="password" autocomplete="new-password" placeholder="Повторите пароль" />
+          </div>
+
+          <button id="btnVaultSubmit" class="btn btn-primary btn-full" type="submit" style="margin-top: 6px; height: 46px;">
+            Открыть галерею
+          </button>
+        </form>
+
+        <div style="margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button id="btnSwitchAccount" class="btn btn-text btn-sm" type="button">Сменить аккаунт</button>
+          <button id="btnToggleRecovery" class="btn btn-text btn-sm" type="button">Восстановить по ключу</button>
         </div>
-        <div class="g-field">
-          <label class="g-label" for="restoreSecretInput">Строка Recovery Secret (или пусто для чтения vault-meta.json из папки диска)</label>
-          <textarea id="restoreSecretInput" class="g-input" rows="2" placeholder="CPV1-RECOVERY:..."></textarea>
+
+        <div id="resetVaultLinkWrap" class="hidden" style="margin-top: 6px;">
+          <button id="btnResetVaultPrompt" class="btn btn-text btn-sm" type="button" style="color: var(--text-muted); font-size: 12px;">
+            Забыли пароль? Начать с чистого альбома
+          </button>
         </div>
-        <button id="btnExecuteRestore" class="g-btn g-btn-primary g-btn-sm" type="button" style="width: 100%;">
-          Восстановить доступ и расшифровать фото
-        </button>
+
+        <!-- Форма восстановления доступа по резервному ключу (без старого пароля!) -->
+        <div id="recoveryRestoreBox" class="hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); text-align: left;">
+          <div class="field">
+            <label for="restoreKeyInput">Резервный ключ восстановления</label>
+            <textarea id="restoreKeyInput" class="input" rows="2" placeholder="Вставьте сохранённый ключ (CPV1-KEY:...)"></textarea>
+          </div>
+          <div class="field">
+            <label for="restorePasswordInput">Новый пароль (чтобы сразу сменить забытый)</label>
+            <input id="restorePasswordInput" class="input" type="password" autocomplete="new-password" placeholder="Придумайте новый пароль (от 6 символов)" />
+          </div>
+          <button id="btnExecuteRestore" class="btn btn-tonal btn-full" type="button">
+            Восстановить доступ
+          </button>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- ========================================================================
-       ЭКРАН 3: ГЛАВНЫЙ ИНТЕРФЕЙС CPV1 PHOTO VAULT (MATERIAL 3)
+       ЭКРАН 3: ГЛАВНАЯ ФОТОГАЛЕРЕЯ (ПК + СМАРТФОН)
        ======================================================================== -->
-  <div id="screenGallery" class="photos-app-layout hidden">
-    <!-- Верхняя панель 64px -->
-    <header class="photos-topbar">
-      <div class="topbar-brand">
-        <!-- Собственный строгий векторный SVG-логотип CPV1 Photo Vault (Щит с объективом) -->
-        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#0B57D0" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
-          <circle cx="12" cy="11.5" r="3.6" fill="#FFFFFF"/>
-          <circle cx="12" cy="11.5" r="1.8" fill="#0B57D0"/>
-        </svg>
-        <div class="topbar-brand-title">CPV1 Photo Vault</div>
-        <span id="vaultStatusBadge" class="topbar-e2ee-badge">Защищенная E2EE фотогалерея</span>
+  <div id="screenGallery" class="app-shell hidden">
+    <!-- Верхняя панель -->
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand-icon-sm" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 14.2a3.7 3.7 0 1 1 0-7.4 3.7 3.7 0 0 1 0 7.4zm0-5.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/>
+          </svg>
+        </div>
+        <span class="brand-name">PhotoVault</span>
       </div>
 
-      <!-- Строка поиска (#F0F4F9, border-radius: 28px, 48px) -->
-      <div class="topbar-search-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-secondary);">
+      <!-- Поиск на ПК -->
+      <div class="search-pill">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-muted);">
           <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
         </svg>
-        <input id="searchPhotosInput" type="text" placeholder="Поиск фотографий и зашифрованных контейнеров .cpv1" autocomplete="off" />
-        <button id="btnClearSearch" class="icon-btn hidden" type="button" title="Очистить поиск" style="width: 32px; height: 32px;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <input id="searchInput" type="text" placeholder="Поиск по названию, альбому или дате" autocomplete="off" />
+        <button id="btnClearSearch" class="icon-btn hidden" type="button" style="width: 28px; height: 28px;" aria-label="Очистить поиск">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
           </svg>
         </button>
       </div>
 
-      <!-- Правые кнопки управления -->
-      <div class="topbar-actions">
-        <button id="btnTopUpload" class="g-btn g-btn-tonal g-btn-sm" type="button" title="Зашифровать и загрузить фотографии">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-          </svg>
-          <span>Загрузить</span>
-        </button>
-
-        <button id="topFolderPill" class="drive-folder-chip" type="button" title="Открыть папку CryptoPhotos_Vault на Google Диске">
-          <svg width="16" height="16" viewBox="0 0 87.3 78" aria-hidden="true">
-            <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
-            <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
-            <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
-            <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
-            <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
-            <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
-          </svg>
-          <span>Google Диск</span>
-        </button>
-
-        <button id="btnOpenSecurityModal" class="icon-btn" type="button" title="Сейф ключей, Recovery Secret и проверка безопасности">
+      <div class="topbar-right">
+        <!-- Поиск на телефоне (раскрываемый) -->
+        <button id="btnMobileSearchToggle" class="icon-btn mobile-search-toggle" type="button" aria-label="Поиск">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
           </svg>
         </button>
 
-        <button id="btnThemeToggle" class="icon-btn" type="button" title="Переключить тему (Светлая / Темная)">
-          <svg id="themeIconSvg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+        <!-- Кнопка «Загрузить» с выпадающим меню (Фото / Папка) на ПК -->
+        <div class="upload-menu-wrap">
+          <button id="btnUploadMenu" class="btn btn-primary btn-sm" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+            </svg>
+            <span>Загрузить</span>
+          </button>
+
+          <div id="uploadDropdown" class="dropdown-menu hidden">
+            <button id="btnPickPhotos" class="dropdown-item" type="button">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+              </svg>
+              <span>Выбрать фотографии</span>
+            </button>
+            <button id="btnPickFolder" class="dropdown-item" type="button">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z"/>
+              </svg>
+              <span>Загрузить папку с фото</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="btnThemeToggle" class="icon-btn" type="button" title="Сменить тему" aria-label="Сменить тему">
+          <svg id="themeIconSvg" width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
           </svg>
         </button>
 
-        <button id="btnLockVault" class="account-avatar" type="button" title="Аккаунт: ramizech654@gmail.com (нажмите для блокировки сейфа / смены аккаунта)" style="border: none; cursor: pointer;">
-          R
+        <button id="btnTopAvatar" class="avatar" type="button" title="Настройки и аккаунт" style="cursor: pointer;">
+          П
         </button>
       </div>
     </header>
 
-    <div class="photos-body">
-      <!-- Левый сайдбар 256px -->
-      <aside class="photos-sidebar">
-        <nav class="sidebar-nav" aria-label="Навигация CPV1 Photo Vault">
-          <button id="navTabPhotos" class="sidebar-item active" type="button">
-            <span class="sidebar-item-left">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+    <!-- Мобильная строка поиска (раскрывается по нажатию на лупу) -->
+    <div id="mobileSearchBar" class="mobile-search-bar hidden">
+      <div class="search-pill">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-muted);">
+          <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input id="mobileSearchInput" type="text" placeholder="Поиск фотографий…" autocomplete="off" />
+      </div>
+      <button id="btnCloseMobileSearch" class="btn btn-text btn-sm" type="button">Отмена</button>
+    </div>
+
+    <!-- Рабочая область -->
+    <div class="workspace">
+      <!-- Боковое меню (ПК) -->
+      <aside class="sidebar">
+        <nav class="nav-group" aria-label="Разделы галереи">
+          <button id="navPhotos" class="nav-btn active" type="button">
+            <span class="nav-btn-left">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
               </svg>
-              <span>Фотографии</span>
+              <span>Все фото</span>
             </span>
-            <span id="galleryCount" class="sidebar-badge-count">0</span>
+            <span id="countPhotos" class="nav-count">0</span>
           </button>
 
-          <button id="navTabFavorites" class="sidebar-item" type="button">
-            <span class="sidebar-item-left">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <button id="navFavorites" class="nav-btn" type="button">
+            <span class="nav-btn-left">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
               </svg>
               <span>Избранное</span>
             </span>
-            <span id="favoritesCount" class="sidebar-badge-count">0</span>
+            <span id="countFavorites" class="nav-count">0</span>
           </button>
 
-          <button id="navTabVaultInspector" class="sidebar-item" type="button">
-            <span class="sidebar-item-left">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <button id="navAlbums" class="nav-btn" type="button">
+            <span class="nav-btn-left">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
               </svg>
-              <span>Папка Google Диска</span>
+              <span>Альбомы</span>
             </span>
-            <span id="inspectorCount" class="sidebar-badge-count">0</span>
+            <span id="countAlbums" class="nav-count">0</span>
           </button>
 
-          <button id="navTabKeyVault" class="sidebar-item" type="button">
-            <span class="sidebar-item-left">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
+          <button id="navSettings" class="nav-btn" type="button">
+            <span class="nav-btn-left">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
               </svg>
-              <span>Сейф ключей</span>
+              <span>Настройки</span>
             </span>
           </button>
         </nav>
 
-        <!-- Блок «Хранилище» внизу сайдбара -->
-        <div class="sidebar-storage-box">
-          <div class="storage-header">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <!-- Индикатор хранилища Google Диска -->
+        <div class="sidebar-storage">
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--text-primary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color: var(--text-secondary);">
               <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
             </svg>
-            <span>Хранилище</span>
+            <span id="storageTitle">Google Диск</span>
           </div>
-          <div class="storage-bar-track">
-            <div id="storageProgressFill" class="storage-bar-fill"></div>
+          <div class="storage-bar">
+            <div id="storageFill" class="storage-fill"></div>
           </div>
-          <div id="storageUsageText" style="font-size: 12px; line-height: 1.4;">
-            Использовано 0 МБ из 15 ГБ
-          </div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
-            Google Диск / CryptoPhotos_Vault • AES-256-GCM
-          </div>
-          <span id="sidebarModeLabel" class="hidden">Google Drive</span>
+          <div id="storageText">0 фото</div>
+          <a id="sidebarDriveLink" class="drive-link hidden" href="#" target="_blank" rel="noopener noreferrer">
+            <span>Открыть папку на Диске</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>
+            </svg>
+          </a>
         </div>
       </aside>
 
-      <!-- Основная область контента -->
-      <main id="dropZone" class="photos-main">
-        <div class="section-toolbar">
-          <h2 id="currentViewTitle" class="section-title">Фотографии</h2>
-          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-            <button id="btnGenerateDemoCollection" class="g-btn g-btn-outlined g-btn-sm" type="button">
-              Добавить демо-фотографии (4 шт.)
-            </button>
-            <button id="btnGenerateDemoPhoto" class="g-btn g-btn-outlined g-btn-sm" type="button">
-              + 1 тестовое фото
-            </button>
-            <button id="btnRefreshGallery" class="g-btn g-btn-text g-btn-sm" type="button">
-              Обновить
-            </button>
-          </div>
-        </div>
-
-        <!-- Вкладка 1 и 2: Плотная сетка фотографий -->
-        <div id="photosViewContainer">
-          <div id="galleryGrid"></div>
-        </div>
-
-        <!-- Вкладка 3: Интерфейс папки Google Диска (Мой диск > CryptoPhotos_Vault) -->
-        <div id="inspectorViewContainer" class="hidden">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 12px;">
-            <div class="gdrive-breadcrumbs">
-              <span>Google Диск</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+      <!-- Основной контент галереи -->
+      <main id="galleryMain" class="main-scroll">
+        <div class="view-header">
+          <div class="view-title-row">
+            <button id="btnAlbumBack" class="icon-btn hidden" type="button" aria-label="Назад к альбомам">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
               </svg>
-              <span>Мой диск</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
-              </svg>
-              <strong>CryptoPhotos_Vault</strong>
-            </div>
-            <div style="font-size: 13px; color: var(--text-secondary);">
-              Нажмите на любой файл <code>.cpv1</code> для проверки его бинарного HEX-дампа
-            </div>
+            </button>
+            <h2 id="viewHeading" class="view-title">Все фото</h2>
           </div>
 
-          <div class="gdrive-table-wrap">
-            <table class="gdrive-table">
-              <thead>
-                <tr>
-                  <th>Название на Google Диске</th>
-                  <th>Владелец</th>
-                  <th>Заголовок AAD</th>
-                  <th>Размер (.cpv1 / Оригинал)</th>
-                  <th>Контрольная сумма SHA-256</th>
-                  <th>Статус</th>
-                  <th>Действия</th>
-                </tr>
-              </thead>
-              <tbody id="inspectorTableBody"></tbody>
-            </table>
-          </div>
+          <button id="btnRefresh" class="icon-btn" type="button" title="Обновить галерею" aria-label="Обновить галерею">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+            </svg>
+          </button>
         </div>
+
+        <!-- Панель быстрого перехода по годам (Timeline) -->
+        <div id="timelineBar" class="timeline-bar hidden"></div>
+
+        <!-- Контейнер фотографий / скелетонов / пустого состояния -->
+        <div id="galleryContainer"></div>
+
+        <!-- Контейнер альбомов -->
+        <div id="albumsContainer" class="hidden"></div>
       </main>
     </div>
+
+    <!-- Мобильная плавающая кнопка "+" -->
+    <button id="mobileFabUpload" class="mobile-fab" type="button" aria-label="Загрузить фотографии">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+      </svg>
+    </button>
+
+    <!-- Мобильная нижняя навигация -->
+    <nav class="mobile-bottom-nav" aria-label="Мобильная навигация">
+      <button id="mobNavPhotos" class="mobile-nav-btn active" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+        </svg>
+        <span>Фото</span>
+      </button>
+      <button id="mobNavFavorites" class="mobile-nav-btn" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
+        </svg>
+        <span>Избранное</span>
+      </button>
+      <button id="mobNavAlbums" class="mobile-nav-btn" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+        </svg>
+        <span>Альбомы</span>
+      </button>
+      <button id="mobNavSettings" class="mobile-nav-btn" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+        </svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
   </div>
 
   <!-- ========================================================================
-       ПОЛНОЭКРАННЫЙ ЧЕРНЫЙ ПРОСМОТРЩИК (LIGHTBOX + СВЕДЕНИЯ 360px)
+       ПОЛНОЭКРАННЫЙ ПРОСМОТРЩИК (СВАЙПЫ, ЗУМ, СКАЧИВАНИЕ, СВЕДЕНИЯ)
        ======================================================================== -->
-  <div id="photoModal" class="gp-lightbox hidden" role="dialog" aria-modal="true">
-    <div class="gp-lightbox-topbar">
-      <div style="display: flex; align-items: center; gap: 12px;">
-        <button id="btnCloseModal" class="gp-lightbox-icon-btn" type="button" title="Назад (Esc)">
+  <div id="photoModal" class="lightbox hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-bar">
+      <div style="display: flex; align-items: center; min-width: 0; flex: 1;">
+        <button id="btnCloseLightbox" class="lightbox-icon-btn" type="button" aria-label="Закрыть">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
             <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
           </svg>
         </button>
-        <div>
-          <div id="modalTitle" style="font-size: 15px; font-weight: 500;">photo.jpg</div>
-          <div id="modalSubtitle" style="font-size: 12px; color: #9AA0A6;">
-            Google Диск / CryptoPhotos_Vault • AES-256-GCM Verified
-          </div>
+        <div class="lightbox-title-wrap">
+          <div id="lbTitle" class="lightbox-title">Фотография</div>
+          <div id="lbDate" class="lightbox-date"></div>
         </div>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 6px;">
-        <button id="btnDownloadDecrypted" class="g-btn g-btn-primary g-btn-sm" type="button" title="Скачать расшифрованный оригинальный файл (.jpg/.png)">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+      <div style="display: flex; align-items: center; gap: 2px;">
+        <button id="btnLbFav" class="lightbox-icon-btn" type="button" title="Избранное" aria-label="Избранное">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/>
+          </svg>
+        </button>
+        <button id="btnLbDownload" class="lightbox-icon-btn" type="button" title="Скачать фотографию" aria-label="Скачать">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
           </svg>
-          <span>Скачать оригинал</span>
         </button>
-
-        <button id="btnDownloadCpv1" class="g-btn g-btn-outlined g-btn-sm" type="button" style="color: #FFFFFF; border-color: rgba(255,255,255,0.3);" title="Скачать зашифрованный бинарный контейнер .cpv1">
-          <span>Скачать .cpv1</span>
-        </button>
-
-        <button id="btnLightboxFav" class="gp-lightbox-icon-btn" type="button" title="Избранное">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-          </svg>
-        </button>
-
-        <button id="btnToggleInfoDrawer" class="gp-lightbox-icon-btn" type="button" title="Сведения (i)">
+        <button id="btnLbInfo" class="lightbox-icon-btn" type="button" title="Сведения" aria-label="Сведения">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
             <path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
           </svg>
         </button>
-
-        <button id="btnLightboxDelete" class="gp-lightbox-icon-btn" type="button" title="Удалить">
+        <button id="btnLbDelete" class="lightbox-icon-btn" type="button" title="Удалить" aria-label="Удалить">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
           </svg>
@@ -1585,132 +2087,224 @@
       </div>
     </div>
 
-    <div class="gp-lightbox-body">
-      <div class="gp-lightbox-stage">
-        <button id="btnLightboxPrev" class="gp-nav-arrow gp-nav-prev" type="button" title="Предыдущее фото">
+    <div class="lightbox-body">
+      <div id="lbStage" class="lightbox-stage">
+        <button id="btnLbPrev" class="lightbox-arrow lightbox-prev" type="button" aria-label="Предыдущее фото">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
             <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
           </svg>
         </button>
-        <img id="modalImg" alt="Расшифрованная фотография" />
-        <button id="btnLightboxNext" class="gp-nav-arrow gp-nav-next" type="button" title="Следующее фото">
+        <img id="lbImg" alt="Фотография" />
+        <div id="lbLoadingPill" class="lightbox-loading-pill hidden">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Загрузка оригинала…</span>
+        </div>
+        <button id="btnLbNext" class="lightbox-arrow lightbox-next" type="button" aria-label="Следующее фото">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
             <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
           </svg>
         </button>
       </div>
 
-      <!-- Правая панель «Сведения» (360px) -->
-      <aside id="lightboxInfoDrawer" class="gp-info-drawer">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-          <h3 style="margin: 0; font-size: 16px; font-weight: 500;">Сведения о контейнере CPV1</h3>
+      <aside id="lbInfoDrawer" class="info-drawer hidden">
+        <div class="info-drawer-head">
+          <h3>Сведения</h3>
+          <button id="btnCloseInfoDrawer" class="icon-btn" type="button" style="width: 32px; height: 32px;" aria-label="Закрыть сведения">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+          </button>
         </div>
-        <div style="padding: 10px 12px; border-radius: 8px; background-color: var(--success-bg); color: var(--success-color); font-size: 12px; font-weight: 500;">
-          AES-256-GCM AAD Verified • Сигнатура JPEG в облаке отсутствует
-        </div>
-        <ul id="modalMetaList" class="gp-info-list"></ul>
+        <ul id="lbInfoList" class="info-list"></ul>
       </aside>
     </div>
   </div>
 
   <!-- ========================================================================
-       МОДАЛЬНОЕ ОКНО ПРЕДПРОСМОТРА БИНАРНОГО HEX-ДАМПА ФАЙЛА НА GOOGLE ДИСКЕ
+       МОБИЛЬНАЯ ШТОРКА ЗАГРУЗКИ (BOTTOM SHEET)
        ======================================================================== -->
-  <div id="hexDumpModal" class="g-modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="g-modal-dialog">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+  <div id="mobileUploadSheet" class="sheet-backdrop hidden">
+    <div class="sheet-card">
+      <div class="sheet-handle"></div>
+      <div style="font-size: 16px; font-weight: 600; padding: 0 8px 12px;">Добавить фотографии</div>
+      <button id="btnMobPickPhotos" class="dropdown-item" type="button" style="height: 48px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+        </svg>
+        <span>Выбрать из галереи телефона</span>
+      </button>
+      <button id="btnMobPickOriginals" class="dropdown-item" type="button" style="height: 48px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+        </svg>
+        <span>Отправить из «Файлов»</span>
+      </button>
+      <button id="btnMobPickFolder" class="dropdown-item" type="button" style="height: 48px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z"/>
+        </svg>
+        <span>Загрузить папку с фото</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       МОДАЛЬНОЕ ОКНО НАСТРОЕК И АККАУНТА
+       ======================================================================== -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2>Настройки</h2>
+        <button id="btnCloseSettings" class="icon-btn" type="button" aria-label="Закрыть настройки">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Профиль пользователя -->
+      <div class="settings-section" style="display: flex; align-items: center; gap: 12px;">
+        <div id="settingsAvatar" class="avatar" style="width: 46px; height: 46px; font-size: 18px;">П</div>
+        <div style="min-width: 0; flex: 1;">
+          <div id="settingsUserName" style="font-size: 15px; font-weight: 600;">Пользователь</div>
+          <div id="settingsUserEmail" style="font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis;"></div>
+        </div>
+      </div>
+
+      <!-- Резервный ключ восстановления -->
+      <div class="settings-section">
+        <div class="settings-section-title">Резервный ключ восстановления</div>
+        <p class="settings-section-desc">
+          Сохраните резервный ключ в надёжном месте — он позволит вернуть доступ к фотографиям на новом устройстве.
+        </p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btnCopyRecovery" class="btn btn-outlined btn-sm" type="button">Скопировать ключ</button>
+          <button id="btnDownloadRecovery" class="btn btn-outlined btn-sm" type="button">Скачать файлом</button>
+        </div>
+        <div id="recoveryFeedback" style="font-size: 12px; color: var(--success); margin-top: 8px;" class="hidden"></div>
+      </div>
+
+      <!-- Смена пароля -->
+      <div class="settings-section">
+        <div class="settings-section-title">Смена пароля галереи</div>
+        <p class="settings-section-desc">
+          Вы можете обновить пароль в любой момент — загружать фотографии повторно не потребуется.
+        </p>
+        <div id="changePassMsg" class="alert-box hidden"></div>
+        <div class="field" style="margin-bottom: 10px;">
+          <input id="newPasswordInput" class="input" type="password" placeholder="Новый пароль (от 6 символов)" style="height: 40px;" />
+        </div>
+        <div class="field" style="margin-bottom: 10px;">
+          <input id="newPasswordConfirm" class="input" type="password" placeholder="Повторите новый пароль" style="height: 40px;" />
+        </div>
+        <button id="btnChangePassword" class="btn btn-tonal btn-sm" type="button">Обновить пароль</button>
+      </div>
+
+      <!-- Действия с сессией -->
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+        <button id="btnLockGallery" class="btn btn-outlined btn-sm" type="button" style="flex: 1;">Заблокировать</button>
+        <button id="btnLogout" class="btn btn-danger btn-sm" type="button" style="flex: 1;">Выйти из аккаунта</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       МОДАЛЬНОЕ ОКНО СОХРАНЕНИЯ РЕЗЕРВНОГО КЛЮЧА (ПРИ СОЗДАНИИ / ПЕРЕСОЗДАНИИ ГАЛЕРЕИ)
+       ======================================================================== -->
+  <div id="recoveryOnboardingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width: 460px;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+        <div class="brand-icon-sm" style="width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
+          </svg>
+        </div>
         <div>
-          <h3 id="hexModalTitle" style="margin: 0; font-size: 18px; font-weight: 500;">Инспектор контейнера на Google Диске</h3>
-          <div id="hexModalSubtitle" style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;">
-            Мой диск / CryptoPhotos_Vault
-          </div>
+          <h2 style="margin: 0; font-size: 18px; font-weight: 600;">Сохраните резервный ключ</h2>
+          <div style="font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;">На случай восстановления доступа к альбому</div>
         </div>
-        <button id="btnCloseHexModal" class="g-btn g-btn-outlined g-btn-sm" type="button">Закрыть</button>
       </div>
 
-      <div style="padding: 12px; border-radius: 8px; background-color: var(--bg-surface); font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
-        Первые 64 байта файла на Google Диске: заголовок <code>43 50 56 31 01</code> (<code>CPV1\x01</code>), 12-байтный случайный вектор <code>IV</code> и поток шифротекста <code>AES-256-GCM</code>. Сигнатура открытого JPEG (<code>FF D8 FF</code>) полностью отсутствует.
+      <p style="margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary);">
+        Скопируйте этот код или скачайте текстовый файл — если вы забудете пароль, он позволит восстановить доступ к фотографиям и задать новый пароль.
+      </p>
+
+      <div class="field" style="margin-bottom: 12px;">
+        <textarea
+          id="onboardRecoveryCode"
+          class="input"
+          rows="3"
+          readonly
+          style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; resize: none; word-break: break-all;"
+        ></textarea>
       </div>
 
-      <div id="hexDumpContent" class="hex-dump-box"></div>
+      <div id="onboardRecoveryFeedback" style="font-size: 12.5px; color: var(--success); font-weight: 500; margin-bottom: 12px;" class="hidden"></div>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+        <button id="btnOnboardCopyRecovery" class="btn btn-tonal btn-sm" type="button" style="flex: 1; height: 40px;">
+          Скопировать код
+        </button>
+        <button id="btnOnboardDownloadRecovery" class="btn btn-outlined btn-sm" type="button" style="flex: 1; height: 40px;">
+          Скачать (.txt)
+        </button>
+      </div>
+
+      <button id="btnOnboardDone" class="btn btn-primary btn-full" type="button" style="height: 44px;">
+        Готово, перейти к фото
+      </button>
     </div>
   </div>
 
   <!-- ========================================================================
-       ПЛАВАЮЩЕЕ ОКНО ЗАГРУЗКИ (НИЖНИЙ ПРАВЫЙ УГОЛ)
+       МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ СБРОСА АЛЬБОМА (ЗАБЫЛИ ПАРОЛЬ)
        ======================================================================== -->
-  <div id="uploadToast" class="gdrive-upload-tray hidden">
-    <div class="gdrive-tray-header">
-      <span id="uploadToastTitle">Загрузка в папку CryptoPhotos_Vault...</span>
-      <button id="btnCloseUploadToast" style="background:none;border:none;color:#FFFFFF;cursor:pointer;font-size:14px;" type="button">✕</button>
-    </div>
-    <div class="gdrive-tray-body">
-      <div class="tray-steps">
-        <div id="pipeStep1" class="pipe-step">1. SHA-256</div>
-        <div id="pipeStep2" class="pipe-step">2. AES-256-GCM</div>
-        <div id="pipeStep3" class="pipe-step">3. .cpv1</div>
-        <div id="pipeStep4" class="pipe-step">4. Google Диск</div>
-      </div>
-      <div id="pipelineStatusText" style="font-size: 12px; color: var(--text-secondary);">
-        Подготовка контейнера CPV1...
+  <div id="confirmResetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width: 400px;">
+      <h2 style="margin: 0 0 8px; font-size: 18px; font-weight: 600;">Начать с чистого альбома?</h2>
+      <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: var(--text-secondary);">
+        Если вы забыли старый пароль, мы очистим старую папку и дадим вам задать новый пароль с нуля. Старые зашифрованные файлы восстановить будет невозможно.
+      </p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button id="btnCancelResetVault" class="btn btn-outlined btn-sm" type="button">Отмена</button>
+        <button id="btnConfirmResetVault" class="btn btn-danger btn-sm" type="button">Сбросить и задать новый</button>
       </div>
     </div>
   </div>
 
   <!-- ========================================================================
-       МОДАЛЬНОЕ ОКНО «СЕЙФ КЛЮЧЕЙ И ПРОВЕРКА БЕЗОПАСНОСТИ»
+       МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ УДАЛЕНИЯ
        ======================================================================== -->
-  <div id="securityModal" class="g-modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="g-modal-dialog">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h2 style="margin: 0; font-size: 18px; font-weight: 500;">Сейф ключей CPV1 и проверка безопасности</h2>
-        <button id="btnCloseSecurityModal" class="g-btn g-btn-outlined g-btn-sm" type="button">Закрыть</button>
-      </div>
-
-      <div id="uploadCard" style="padding: 16px; border-radius: 12px; background-color: var(--bg-surface); margin-bottom: 16px;">
-        <div style="font-size: 14px; font-weight: 500; margin-bottom: 10px;">
-          Управление ключами (Key Wrapping) и сценарии для демонстрации на защите:
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-          <button id="btnExportRecovery" class="g-btn g-btn-primary g-btn-sm" type="button">
-            Экспорт Recovery Secret
-          </button>
-          <button id="btnWipeMemory" class="g-btn g-btn-outlined g-btn-sm" type="button">
-            Восстановление в чистом браузере
-          </button>
-          <button id="btnTestPlaintextReject" class="g-btn g-btn-danger g-btn-sm" type="button">
-            Тест блокировки открытого JPEG (HTTP 400)
-          </button>
-        </div>
-
-        <div class="hidden">
-          <button id="modeSandboxBtn" type="button">Sandbox</button>
-          <button id="modeGdriveBtn" type="button">Google Drive</button>
-        </div>
-
-        <div id="recoveryPanel" class="hidden" style="margin-top: 12px;">
-          <label class="g-label" for="recoverySecretBox">
-            Строка аварийного восстановления (соль PBKDF2 + обернутый ключ DEK + AAD):
-          </label>
-          <textarea id="recoverySecretBox" class="g-input" rows="2" readonly></textarea>
-          <div style="display: flex; gap: 8px; margin-top: 8px;">
-            <button id="btnCopyRecovery" class="g-btn g-btn-outlined g-btn-sm" type="button">Скопировать</button>
-            <button id="btnDownloadRecoveryFile" class="g-btn g-btn-outlined g-btn-sm" type="button">Скачать .txt</button>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div style="font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px;">
-          Журнал криптографических операций и проверок целостности (без ключей и секретов):
-        </div>
-        <div id="securityLog" class="log-box"></div>
+  <div id="confirmDeleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width: 380px;">
+      <h2 style="margin: 0 0 8px; font-size: 18px; font-weight: 600;">Удалить фотографию?</h2>
+      <p id="confirmDeleteText" style="margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: var(--text-secondary);">
+        Файл будет безвозвратно удалён с Google Диска.
+      </p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button id="btnCancelDelete" class="btn btn-outlined btn-sm" type="button">Отмена</button>
+        <button id="btnConfirmDelete" class="btn btn-danger btn-sm" type="button">Удалить</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="/src/crypto/cpv1.js"></script>
-  <script type="module" src="/src/storage/storage-adapter.js"></script>
-  <script type="module" src="/src/app.js"></script>
+  <!-- ========================================================================
+       ПЛАВАЮЩИЙ ИНДИКАТОР ЗАГРУЗКИ / УВЕДОМЛЕНИЕ
+       ======================================================================== -->
+  <div id="uploadPill" class="upload-pill hidden">
+    <div class="upload-pill-top">
+      <span id="uploadPillText">Загрузка фотографий…</span>
+      <button id="btnCloseUploadPill" class="icon-btn" type="button" style="width: 26px; height: 26px;" aria-label="Скрыть">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="progress-track">
+      <div id="uploadProgressFill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/app.js?v=7"></script>
 </body>
 </html>
