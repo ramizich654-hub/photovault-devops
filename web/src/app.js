@@ -437,22 +437,6 @@ function updateUserProfileUI() {
   const sEmail = document.getElementById('settingsUserEmail');
   if (sName) sName.textContent = state.user.name || 'Пользователь';
   if (sEmail) sEmail.textContent = state.user.email || (state.mode === 'sandbox' ? 'Локальный режим' : '');
-
-  const driveLink = document.getElementById('sidebarDriveLink');
-  const folderUrl = getAdapter().getFolderUrl?.();
-  if (driveLink) {
-    if (folderUrl && state.mode === 'gdrive') {
-      driveLink.href = folderUrl;
-      driveLink.classList.remove('hidden');
-    } else {
-      driveLink.classList.add('hidden');
-    }
-  }
-
-  const storageTitle = document.getElementById('storageTitle');
-  if (storageTitle) {
-    storageTitle.textContent = state.mode === 'gdrive' ? 'Google Диск' : 'Локальное хранилище';
-  }
 }
 
 function showUploadPill(text, pct = 0, autoHideMs = 0) {
@@ -1800,24 +1784,15 @@ function updateCountsAndStorage() {
   if (elA) elA.textContent = String(albumsCount);
 
   const storageText = document.getElementById('storageText');
-  const storageFill = document.getElementById('storageFill');
-
   const galleryBytes = state.items.reduce((sum, i) => sum + (i.encryptedSize || 0), 0);
-  if (state.mode === 'gdrive' && state.quota && state.quota.usage >= 0) {
-    const pct =
-      state.quota.limit > 0
-        ? Math.min(100, Math.max(2, Math.round((state.quota.usage / state.quota.limit) * 100)))
-        : 10;
-    if (storageText) {
-      storageText.textContent = `Занято ${formatBytes(state.quota.usage)} на Google Диск`;
+  if (storageText) {
+    if (state.mode === 'gdrive' && state.quota && state.quota.usage >= 0) {
+      storageText.textContent = `Занято ${formatBytes(state.quota.usage)} на Google Диске`;
+    } else if (state.mode === 'gdrive') {
+      storageText.textContent = `Занято ${formatBytes(galleryBytes)} на Google Диске`;
+    } else {
+      storageText.textContent = `Занято ${formatBytes(galleryBytes)} (${pluralPhotos(total)})`;
     }
-    if (storageFill) storageFill.style.width = `${pct}%`;
-  } else {
-    const pct = Math.min(100, Math.max(total > 0 ? 5 : 2, Math.round((galleryBytes / (100 * 1024 * 1024)) * 100)));
-    if (storageText) {
-      storageText.textContent = `${pluralPhotos(total)} • ${formatBytes(galleryBytes)}`;
-    }
-    if (storageFill) storageFill.style.width = `${pct}%`;
   }
 }
 
