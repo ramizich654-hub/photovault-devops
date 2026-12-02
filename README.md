@@ -97,7 +97,7 @@ node tests/load-test.mjs
 
 * `web/` — фронтенд-сервис (Nginx 1.27 Alpine, `non-root`, `Cache-Control: no-cache, must-revalidate`):
   * `web/index.html`, `web/favicon.svg`, `web/src/app.js` — адаптивный интерфейс PhotoVault (ПК + смартфон), загрузка фото и папок, альбомы, избранное, таймлайн, полноэкранный просмотрщик со свайпами, настройки, смена пароля, экспорт/импорт `Recovery Secret`.
-  * `web/src/crypto/cpv1.js` — криптомодуль ES Modules (`PBKDF2-HMAC-SHA256`, `AES-256-GCM` с `AAD = "CPV1\x01"`, `Key Wrapping`, `rewrapVaultKeyBundle`, `packPhotoContainer` / `unpackPhotoContainer`, блокировка открытых JPEG/PNG/GIF/WebP).
+  * `web/src/crypto/cpv1.js` — криптомодуль ES Modules (`PBKDF2-HMAC-SHA256`, `AES-256-GCM` с `AAD = "CPV1\x01"`, `Key Wrapping`, `rewrapVaultKeyBundle`, `packPhotoContainer` / `unpackPhotoContainer`, блокировка открытых JPEG/PNG/GIF/WebP)
   * `web/src/exif.js` — универсальный клиентский парсер даты съёмки и камеры (JPEG EXIF/XMP/GPS, PNG, WebP, HEIC/HEIF/AVIF, имена файлов смартфонов и мессенджеров).
   * `web/src/storage/storage-adapter.js` — адаптеры `GoogleDriveAdapter` (multipart + resumable upload > 4 МБ, пагинация, автоповтор при 401, `PATCH vault-meta.json`, квота Диска, полная очистка сейфа) и `SandboxRestAdapter` с клиентским предохранителем `assertClientSideCpv1Safety`.
 * `api/` — легковесный бэкенд-сервис на Node.js 22 (`api/server.js`, `api/Dockerfile`, `non-root`, 0 внешних зависимостей):
