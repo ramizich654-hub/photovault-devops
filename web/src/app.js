@@ -71,6 +71,7 @@ const state = {
     picture: '',
   },
   quota: null, // { limit, usage }
+  folderAuxBytes: 0, // Вес служебных файлов и миниатюр внутри папки CryptoPhotos_Vault
   vaultExists: false,
   vaultCheckState: 'unknown', // 'unknown' | 'checking' | 'exists' | 'confirmed_absent' | 'orphaned_photos' | 'error'
   dek: null,
@@ -1392,6 +1393,7 @@ async function uploadSelectedFiles(rawFiles) {
 
       // 1. Шифруем и загружаем лёгкую миниатюру (до отправки в Drive — 100% E2EE)
       let thumbId = null;
+      let thumbSize = 0;
       let thumbUrl = '';
       if (thumbInfo.thumbBytes && typeof adapter.uploadThumbnail === 'function') {
         const { packet: thumbPacket } = await packPhotoContainer(thumbInfo.thumbBytes, state.dek, {
@@ -1401,6 +1403,11 @@ async function uploadSelectedFiles(rawFiles) {
         });
         const uploadedThumb = await adapter.uploadThumbnail(thumbPacket);
         thumbId = uploadedThumb?.id || null;
+        if (thumbId) {
+          thumbSize = thumbPacket.byteLength;
+          state.folderAuxBytes = (state.folderAuxBytes || 0) + thumbSize;
+          adapter.lastThumbSizes?.set(thumbId, thumbSize);
+        }
         if (thumbInfo.thumbBlob) {
           thumbUrl = URL.createObjectURL(thumbInfo.thumbBlob);
         }
@@ -1431,6 +1438,7 @@ async function uploadSelectedFiles(rawFiles) {
         id: uploaded.id,
         storageName: uploaded.name || opaqueName,
         thumbId,
+        thumbSize,
         encryptedSize: packet.byteLength,
         createdAt: metadata.timestamp,
         metadata,
@@ -1579,6 +1587,7 @@ async function migrateLegacyPhotos(legacyFiles) {
 
         // Создаём и загружаем зашифрованную миниатюру один раз, чтобы при следующих открытиях оригинал больше не скачивался!
         let thumbId = null;
+        let thumbSize = 0;
         let thumbUrl = '';
         if (thumbInfo.thumbBytes && typeof adapter.uploadThumbnail === 'function') {
           try {
@@ -1589,6 +1598,11 @@ async function migrateLegacyPhotos(legacyFiles) {
             });
             const uploadedThumb = await adapter.uploadThumbnail(thumbPacket);
             thumbId = uploadedThumb?.id || null;
+            if (thumbId) {
+              thumbSize = thumbPacket.byteLength;
+              state.folderAuxBytes = (state.folderAuxBytes || 0) + thumbSize;
+              adapter.lastThumbSizes?.set(thumbId, thumbSize);
+            }
             if (thumbInfo.thumbBlob) {
               thumbUrl = URL.createObjectURL(thumbInfo.thumbBlob);
             }
@@ -1607,6 +1621,7 @@ async function migrateLegacyPhotos(legacyFiles) {
           id: f.id,
           storageName: f.name,
           thumbId,
+          thumbSize,
           encryptedSize: rawCpv1Bytes.byteLength,
           createdAt: effectiveDate,
           metadata,
@@ -1661,6 +1676,8 @@ async function refreshGallery() {
     ]);
 
     if (state.dek !== activeDek) return;
+
+    state.folderAuxBytes = typeof adapter.lastFolderAuxBytes === 'number' ? adapter.lastFolderAuxBytes : 0;
 
     const remoteMap = new Map(remoteFiles.map((f) => [f.id, f]));
     let indexedEntries = {};
@@ -1785,13 +1802,12 @@ function updateCountsAndStorage() {
 
   const storageText = document.getElementById('storageText');
   const galleryBytes = state.items.reduce((sum, i) => sum + (i.encryptedSize || 0), 0);
+  const folderBytes = galleryBytes + (state.folderAuxBytes || 0);
   if (storageText) {
-    if (state.mode === 'gdrive' && state.quota && state.quota.usage >= 0) {
-      storageText.textContent = `Занято ${formatBytes(state.quota.usage)} на Google Диске`;
-    } else if (state.mode === 'gdrive') {
-      storageText.textContent = `Занято ${formatBytes(galleryBytes)} на Google Диске`;
+    if (state.mode === 'gdrive') {
+      storageText.textContent = `Занято ${formatBytes(folderBytes)} на Google Диске`;
     } else {
-      storageText.textContent = `Занято ${formatBytes(galleryBytes)} (${pluralPhotos(total)})`;
+      storageText.textContent = `Занято ${formatBytes(folderBytes)} (${pluralPhotos(total)})`;
     }
   }
 }
@@ -2486,6 +2502,11 @@ async function executeConfirmedDelete() {
     await adapter.deleteFile(item.id);
     if (item.thumbId) {
       await adapter.deleteFile(item.thumbId).catch(() => {});
+      const thumbBytes = item.thumbSize || adapter.lastThumbSizes?.get(item.thumbId) || 0;
+      if (thumbBytes > 0) {
+        state.folderAuxBytes = Math.max(0, (state.folderAuxBytes || 0) - thumbBytes);
+      }
+      adapter.lastThumbSizes?.delete(item.thumbId);
     }
     if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
     if (item.fullUrl && item.fullUrl !== item.thumbUrl) URL.revokeObjectURL(item.fullUrl);
@@ -2605,6 +2626,7 @@ function clearRamSecrets() {
   state.itemCache.clear();
   state.items = [];
   state.filteredItems = [];
+  state.folderAuxBytes = 0;
   state.dek = null;
   closeLightbox();
 }

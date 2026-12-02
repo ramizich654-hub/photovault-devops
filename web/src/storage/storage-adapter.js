@@ -68,6 +68,9 @@ export class GoogleDriveAdapter {
     this.vaultMetaFileName = 'vault-meta.json';
     this.galleryIndexFileId = null;
     this.galleryIndexFileName = 'gallery-index.cpv1';
+    this.lastFolderTotalBytes = 0;
+    this.lastFolderAuxBytes = 0;
+    this.lastThumbSizes = new Map();
   }
 
   /**
@@ -77,6 +80,9 @@ export class GoogleDriveAdapter {
     this.vaultFolderId = null;
     this.vaultMetaFileId = null;
     this.galleryIndexFileId = null;
+    this.lastFolderTotalBytes = 0;
+    this.lastFolderAuxBytes = 0;
+    this.lastThumbSizes.clear();
   }
 
   /**
@@ -280,15 +286,18 @@ export class GoogleDriveAdapter {
   /**
    * Возвращает полный список зашифрованных оригиналов фотографий .cpv1 / .enc из папки "CryptoPhotos_Vault"
    * (исключая vault-meta.json, gallery-index.cpv1 и зашифрованные миниатюры cpv1_thumb_*)
-   * с поддержкой пагинации Google Drive (nextPageToken).
+   * и параллельно подсчитывает суммарный вес всех файлов внутри папки хранилища.
    */
   async listFiles() {
     const folder = await this.ensureVaultFolder();
     const q = encodeURIComponent(
-      `'${folder.id}' in parents and trashed = false and name != '${this.vaultMetaFileName}' and name != '${this.galleryIndexFileName}' and mimeType != 'application/vnd.google-apps.folder'`
+      `'${folder.id}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`
     );
 
     const allFiles = [];
+    const thumbSizes = new Map();
+    let folderTotalBytes = 0;
+    let photoBytes = 0;
     let pageToken = '';
 
     do {
@@ -302,12 +311,21 @@ export class GoogleDriveAdapter {
       const data = await res.json();
       const pageFiles = Array.isArray(data.files) ? data.files : [];
       for (const f of pageFiles) {
+        const fileSize = Number(f.size || 0);
+        folderTotalBytes += fileSize;
+
         const kind = f.appProperties?.kind;
-        if (
+        const isThumb =
           kind === 'thumb' ||
+          (f.name && (f.name.startsWith('cpv1_thumb_') || f.name.startsWith('thumb_')));
+        if (isThumb) {
+          thumbSizes.set(f.id, fileSize);
+          continue;
+        }
+        if (
           kind === 'index' ||
-          f.name === this.galleryIndexFileName ||
-          (f.name && (f.name.startsWith('cpv1_thumb_') || f.name.startsWith('thumb_')))
+          f.name === this.vaultMetaFileName ||
+          f.name === this.galleryIndexFileName
         ) {
           continue;
         }
@@ -317,10 +335,11 @@ export class GoogleDriveAdapter {
           f.mimeType === 'application/octet-stream';
         if (!isCpv1File) continue;
 
+        photoBytes += fileSize;
         allFiles.push({
           id: f.id,
           name: f.name,
-          size: Number(f.size || 0),
+          size: fileSize,
           createdAt: f.createdTime,
           sha256: f.appProperties?.sha256 || null,
           folderId: folder.id,
@@ -329,6 +348,10 @@ export class GoogleDriveAdapter {
       }
       pageToken = data.nextPageToken || '';
     } while (pageToken);
+
+    this.lastFolderTotalBytes = folderTotalBytes;
+    this.lastFolderAuxBytes = Math.max(0, folderTotalBytes - photoBytes);
+    this.lastThumbSizes = thumbSizes;
 
     return allFiles;
   }
